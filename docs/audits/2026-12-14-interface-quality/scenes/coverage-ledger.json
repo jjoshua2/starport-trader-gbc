@@ -1,0 +1,380 @@
+{
+  "head": "0cf671be0039e02a9bec41dffc7ac3752ef7e2e0",
+  "production_tree": "87699ebefb9699098d60effe9f9daf5c6cd28dd7",
+  "ordinary_rom_sha256": "64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40",
+  "integrated_rom_sha256": "1b70050f3fcc9d79a868812371a590c54e2f4f0bb9b7277603582bb9815e268c",
+  "native_sequences": 13,
+  "families": [
+    {
+      "family": "Landed port T0",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-0.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T1",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-1.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T2",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-2.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T3",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-3.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T4",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-4.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T5",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-5.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T6",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-6.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Landed port T7",
+      "ownership": [
+        "src/service_ui.c",
+        "src/hub_landscape.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/tech-7.png",
+        "ports/manifest.json"
+      ],
+      "review": "Distinct original technology silhouette, native labels/HUD/owned hull, six actions; cursor 2f, Report return 3f, cold resume 10f. All reachable government motif coverage is in the shared 32-sample manifest.",
+      "findings": []
+    },
+    {
+      "family": "Port government reports / critical hull fire / repaired state",
+      "ownership": [
+        "src/port_ui.c",
+        "src/dock_hull.c"
+      ],
+      "native_evidence": [
+        "ports/port-report-government-00.png ... -16.png",
+        "ports/tech-0-critical.png",
+        "ports/tech-0-repaired.png",
+        "ports/dock-fire-3.gif"
+      ],
+      "review": "All 17 governments and legal motif cases, exact native plaque/attr checks; actual repair removes the critical fire. Art-integrated port legends are intentional.",
+      "findings": []
+    },
+    {
+      "family": "Arrival panorama / skip / timeout / handoff",
+      "ownership": [
+        "src/cinematic.c",
+        "src/arrival_vista.c"
+      ],
+      "native_evidence": [
+        "arrivals/build/smoke/arrival-tech-*-accent-*.png",
+        "arrivals/capture.log",
+        "motion/arrival-advanced/"
+      ],
+      "review": "15 legal tier/motif samples cover all 8 technologies and the four authored architecture tiers. A/B/timeout preserve the same committed voyage. The ship flight is visible and purposeful. Scene publication/handoff has actual transient glyph corruption.",
+      "findings": [
+        "SCENE-01"
+      ]
+    },
+    {
+      "family": "Manual encounter entry, selected action and two-step warnings",
+      "ownership": [
+        "src/encounter_ui.c",
+        "src/main.c",
+        "src/rare_ui.c"
+      ],
+      "native_evidence": [
+        "encounters/",
+        "encounters/results.json",
+        "sheets/encounters-01.png ... -09.png"
+      ],
+      "review": "52 total guidance/cadence cases: police/pirate/trader postures, armed/unarmed, customs, captains, Mantis, bottle, Marie, wreck/boarding, poor/exact/reserved bribes; exact prompts/refusals/cancel/accept/game and SRAM checks. Stable screens are readable. Manual round publication corrupts the mural transiently.",
+      "findings": [
+        "SCENE-01"
+      ]
+    },
+    {
+      "family": "Orbital buy/sell, take/salvage, jettison, confirmations and refusals",
+      "ownership": [
+        "src/trade_dialog_ui.c",
+        "src/encounter_ui.c",
+        "src/encounter_game.c"
+      ],
+      "native_evidence": [
+        "encounters/*quantity-*.png",
+        "encounter-outcomes/orbital/",
+        "encounter-outcomes/orbital/summary.json"
+      ],
+      "review": "Zero/below/exact/normal money and reactor variants; 10 exact confirm/back/chord routes plus the action matrix. Available quantity, actual price and cargo risk fit. No additional finding.",
+      "findings": []
+    },
+    {
+      "family": "Police inspection, bribe, surrender/ransom, arrest/Wild/reactor and artifact loss",
+      "ownership": [
+        "src/rare_ui.c",
+        "src/encounter_ui.c",
+        "src/encounter_policy.c"
+      ],
+      "native_evidence": [
+        "encounter-outcomes/enc-warning-*.png",
+        "encounter-outcomes/capture.log"
+      ],
+      "review": "Native warning captures plus exact committed credits/cargo and cold-resume matrix. Costs, imprisonment and irreversible losses are disclosed before action. No additional finding.",
+      "findings": []
+    },
+    {
+      "family": "Automatic battle / temporary boost / safety pauses / special-contact auto",
+      "ownership": [
+        "src/battle_wide.c",
+        "src/encounter_ui.c",
+        "src/cinematic.c"
+      ],
+      "native_evidence": [
+        "combat-motion/build/smoke/",
+        "combat-motion/capture.log",
+        "encounters/auto-*.png",
+        "motion/automatic-attack/",
+        "motion/automatic-retreat/"
+      ],
+      "review": "14/30/45-frame cadence, actual hold/release/stop, low-hull/shield-down/heavy-hit pauses, no private outcome publication. Normal automatic round reveals retain their scene. Entry/exit uses the broader transition path and is part of fix regression scope.",
+      "findings": [
+        "SCENE-01"
+      ]
+    },
+    {
+      "family": "Manual/wide weapon volley, shield absorption and hull wear",
+      "ownership": [
+        "src/battle_style.c",
+        "src/battle_wide.c",
+        "src/cinematic.c"
+      ],
+      "native_evidence": [
+        "combat-motion/build/smoke/combat-style-*.png",
+        "combat-motion/build/smoke/combat-wide-*.png",
+        "combat-motion/build/smoke/combat-wear-*.png",
+        "motion/manual-attack/",
+        "motion/manual-shield-impact/"
+      ],
+      "review": "Pulse/beam/military/Morgan distinction, observed return fire, enemy absorption, own shield cue and worn-hull tint; reduced motion uses static cues. OAM/scanline and actual-result checks passed. Visual feedback is purposeful; the defect is scene rebuilding around manual actions.",
+      "findings": [
+        "SCENE-01"
+      ]
+    },
+    {
+      "family": "Wreck burst / scatter / debris / salvage / resume",
+      "ownership": [
+        "src/cinematic.c",
+        "src/battle_style.c",
+        "src/encounter_ui.c"
+      ],
+      "native_evidence": [
+        "combat-motion/build/smoke/combat-wreck-*.png",
+        "motion/manual-wreck/",
+        "motion/reduced-wreck/",
+        "transitions/integrated/manual-wreck/"
+      ],
+      "review": "Manual and auto actual kills, three debris silhouettes, normal and reduced motion; real salvage and cold resume retain settled debris. The three-phase effect reads clearly, but manual transition clears the scene before the burst.",
+      "findings": [
+        "SCENE-01"
+      ]
+    },
+    {
+      "family": "Rescue and defeat handoff",
+      "ownership": [
+        "src/recovery.c",
+        "src/encounter_ui.c",
+        "src/main_render.c"
+      ],
+      "native_evidence": [
+        "motion/escape-pod-recovery/",
+        "motion/fatal-defeat/"
+      ],
+      "review": "Actual fatal attack with/without pod; rescue returns to a bare Flea with text result, defeat uses the existing interlude/result. Recovery has the confirmed mural-to-hub glyph flash. These captures do not claim every insured/debt scenario was newly replayed.",
+      "findings": [
+        "SCENE-01"
+      ]
+    },
+    {
+      "family": "Rare ships / captain exchange / Marie / customs / tonic / Mantis / boss result",
+      "ownership": [
+        "src/cinematic.c",
+        "src/rare_ui.c",
+        "src/rare_encounters.c",
+        "src/boss_quests.c"
+      ],
+      "native_evidence": [
+        "encounters/ahab-*.png",
+        "encounters/conrad-*.png",
+        "encounters/huie-*.png",
+        "encounters/marie-*.png",
+        "encounters/customs-*.png",
+        "encounters/bottle-entry.png",
+        "encounters/mantis-*.png",
+        "bosses/"
+      ],
+      "review": "Original special art mappings and exact disclosures reviewed. Captains/Marie/customs/bottle/Mantis have fresh native entries or confirmations; three actual boss kills/results and cold resumes were rerun. Boss entry silhouettes were source-reviewed, not individually recaptured in this sweep.",
+      "findings": []
+    },
+    {
+      "family": "All planetary quest offers, deliveries, warnings and rewards",
+      "ownership": [
+        "src/campaign_ui.c",
+        "src/event_art.c",
+        "scripts/quest_scenes.json",
+        "src/quest_scene_dynamic.h"
+      ],
+      "native_evidence": [
+        "quests/manifest.json",
+        "quests/catalog/",
+        "quests/jarek/",
+        "quests/experiment/",
+        "sheets/quests-01.png ... -05.png"
+      ],
+      "review": "All 35 production scene definitions and 54 native state images; world/name, exact narrative/quotes, 20-cell scenes, medium titles/thin body/caps, cancel/refusal and actual committed transactions. Four already-fixed #486 cases stay complete. Eight distinct remaining blocker predicates fail the prompt contract.",
+      "findings": [
+        "SCENE-02"
+      ]
+    },
+    {
+      "family": "Moon sale / claim / final result",
+      "ownership": [
+        "src/moon_offer_art.c",
+        "src/campaign_ui.c",
+        "src/moon_finale.c"
+      ],
+      "native_evidence": [
+        "quests/moon/offer.png",
+        "quests/moon/refusal.png",
+        "quests/catalog/moon-claim.png",
+        "quests/catalog/moon-claim-ending.png",
+        "sheets/story-composition-01.png"
+      ],
+      "review": "Sale/cancel/refusal, actual claim and exact saved ending/ranking verified. Sale has the older eight-row composition compared with current story family. The separate finale animation belongs to the career audit; this ledger does not newly sign it off.",
+      "findings": [
+        "SCENE-02",
+        "SCENE-03"
+      ]
+    },
+    {
+      "family": "Newspaper cover, purchase, paid pages, free reread, refusal and page turn",
+      "ownership": [
+        "src/news_ui.c",
+        "src/news_art.c",
+        "src/news.c",
+        "src/news_personal.c"
+      ],
+      "native_evidence": [
+        "news/manifest.json",
+        "sheets/news-01.png ... -04.png",
+        "motion/news-turn/",
+        "motion/news-turn-reduced/"
+      ],
+      "review": "Six controller fixtures / 20 fresh native pages including long 20-character name and day65535; actual fee/auto-purchase/refusal/reread, printed type hierarchy and \u22657:1 body warning / \u226512:1 other native text checks. Three-stage A page-fold and static reduced alternative captured frame by frame. No additional finding.",
+      "findings": []
+    },
+    {
+      "family": "Complete newspaper illustration catalog and text layout source audit",
+      "ownership": [
+        "src/news_picture.h",
+        "src/news_text.h",
+        "src/news_catalog_*_tiles.h",
+        "scripts/generate_news_catalog.mjs"
+      ],
+      "native_evidence": [
+        "news-catalog-assets/catalog-1.png ... catalog-4.png",
+        "news-catalog-assets/source-audit.json"
+      ],
+      "review": "158 identity mappings / all 316 cover/interior cuts visually inspected as explicitly labeled SOURCE ASSET DECODES, not live captures. 68 canned headlines fit at most four of five rows; 51 mastheads fit two rows at maximum world width. The 120 remote-world insets are source-generated variants, not 120 newly captured pages.",
+      "findings": []
+    },
+    {
+      "family": "Integrated Legacy newspaper clipping and standalone dispatch handoff",
+      "ownership": [
+        "src/achievement_legacy_gb.c",
+        "src/news_ui.c"
+      ],
+      "native_evidence": [
+        "/workspace/scratch/a1f8739fcd72/starport-navigation-controls/build/quality-career/legacy/legacy-contract-news.png"
+      ],
+      "review": "Reviewed the integrated actual newspaper clipping supplied by the career agent; readable printed content and conditional completed-job secondary action. Standalone Legacy offer/accepted/completed/expired/receipt layouts are owned by that agent, not duplicated here.",
+      "findings": []
+    }
+  ],
+  "findings": [
+    "SCENE-01",
+    "SCENE-02",
+    "SCENE-03"
+  ]
+}

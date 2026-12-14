@@ -1,0 +1,69 @@
+{
+  "rom_sha256": "1b70050f3fcc9d79a868812371a590c54e2f4f0bb9b7277603582bb9815e268c",
+  "records": [
+    {
+      "name": "manual-attack",
+      "fixture": "--enc-guidance-pirate-hostile-armed",
+      "profile": "integrated",
+      "wrong_bank_frames": [
+        2,
+        4,
+        5
+      ],
+      "max_wrong_bank_old_art_cells": 60,
+      "sram_same": true,
+      "final": [
+        "SPACE ENCOUNTER",
+        "Frolix",
+        "HULL((((( SHLD",
+        "PIRATE SHIP",
+        "",
+        "",
+        "Wasp",
+        "Your hull: 100/100",
+        "Enemy hull: 200",
+        "Battle round: 1",
+        "S 0/0 H-0",
+        "Hostile contact",
+        "SEL:Atk  Start:Save",
+        "> ATTACK",
+        "FLEE",
+        "SURRENDER CARGO",
+        "",
+        "A Attack B Retreat"
+      ]
+    },
+    {
+      "name": "manual-wreck",
+      "fixture": "--bounty-paid-wreck",
+      "profile": "integrated",
+      "wrong_bank_frames": [
+        3,
+        5,
+        6
+      ],
+      "max_wrong_bank_old_art_cells": 60,
+      "sram_same": true,
+      "final": [
+        "SPACE ENCOUNTER",
+        "Hamlet",
+        "HULL((((( SHLD",
+        "PIRATE SHIP",
+        "",
+        "",
+        "Gnat",
+        "Your hull: 100/100",
+        "Enemy hull: 0",
+        "Battle round: 1",
+        "",
+        "Machines",
+        "Bounty +25 cr",
+        "> PASS",
+        "SALVAGE HOLD",
+        "",
+        "",
+        "A Pass B Pass"
+      ]
+    }
+  ]
+}

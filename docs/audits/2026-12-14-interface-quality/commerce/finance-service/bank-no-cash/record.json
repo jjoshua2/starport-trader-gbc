@@ -1,0 +1,131 @@
+{
+  "name": "bank-no-cash",
+  "fixture": "--voyage-fee-blocked",
+  "steps": [
+    {
+      "label": "01-bank-cash-and-debt",
+      "rows": [
+        "Stakoron Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:        49",
+        "Debt:          100",
+        "Loan:          900",
+        "Debt: 10% / warp",
+        "Buy/warp max: 100k",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        ""
+      ],
+      "sram_sha256": "9c1adf45b479f7512a18160c592e468288bbb76b10aaeb510cadc809fa99ffd9",
+      "game_sha256": "d510d7eee72afd45afb436f883e72643b93f2001ee2419af5b41b17f34ea8081"
+    },
+    {
+      "label": "02-partial-repayment",
+      "rows": [
+        "Stakoron Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:         0",
+        "Debt:           51",
+        "Loan:          949",
+        "Debt: 10% / warp",
+        "Buy/warp max: 100k",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "Debt repaid"
+      ],
+      "sram_sha256": "9c1adf45b479f7512a18160c592e468288bbb76b10aaeb510cadc809fa99ffd9",
+      "game_sha256": "4f673e2c7b6621ca9b69abd672671183c82c0265086a4544731836f2e14dff8d"
+    },
+    {
+      "label": "03-no-cash-still-debt",
+      "rows": [
+        "Stakoron Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:         0",
+        "Debt:           51",
+        "Loan:          949",
+        "Debt: 10% / warp",
+        "Buy/warp max: 100k",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "Debt repaid"
+      ],
+      "sram_sha256": "475d1a63555bbb0963c0860d1a1af39f8127b076ba4033188c6e95a10eb37313",
+      "game_sha256": "4f673e2c7b6621ca9b69abd672671183c82c0265086a4544731836f2e14dff8d"
+    },
+    {
+      "label": "04-repay-with-no-cash",
+      "rows": [
+        "Stakoron Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:         0",
+        "Debt:           51",
+        "Loan:          949",
+        "Debt: 10% / warp",
+        "Buy/warp max: 100k",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "NO FUNDS / LIMIT"
+      ],
+      "sram_sha256": "475d1a63555bbb0963c0860d1a1af39f8127b076ba4033188c6e95a10eb37313",
+      "game_sha256": "4f673e2c7b6621ca9b69abd672671183c82c0265086a4544731836f2e14dff8d"
+    },
+    {
+      "label": "05-edit-repay-with-no-cash",
+      "rows": [
+        "Stakoron Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:         0",
+        "Debt:           51",
+        "Loan:          949",
+        "Debt: 10% / warp",
+        "Buy/warp max: 100k",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "NO FUNDS / LIMIT"
+      ],
+      "sram_sha256": "475d1a63555bbb0963c0860d1a1af39f8127b076ba4033188c6e95a10eb37313",
+      "game_sha256": "4f673e2c7b6621ca9b69abd672671183c82c0265086a4544731836f2e14dff8d"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "ending": "retirement",
+    "skip": null,
+    "accept_to_full_intro_frames": 9,
+    "after_12f_intro_to_summary_frames": 97,
+    "oam_states": 5,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "retirement",
+    "skip": "a",
+    "accept_to_full_intro_frames": 9,
+    "after_12f_intro_to_summary_frames": 5,
+    "oam_states": 1,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "retirement",
+    "skip": "b",
+    "accept_to_full_intro_frames": 9,
+    "after_12f_intro_to_summary_frames": 5,
+    "oam_states": 1,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "retirement",
+    "skip": "start",
+    "accept_to_full_intro_frames": 9,
+    "after_12f_intro_to_summary_frames": 5,
+    "oam_states": 1,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "defeat",
+    "skip": null,
+    "accept_to_full_intro_frames": 10,
+    "after_12f_intro_to_summary_frames": 96,
+    "oam_states": 6,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "defeat",
+    "skip": "a",
+    "accept_to_full_intro_frames": 10,
+    "after_12f_intro_to_summary_frames": 5,
+    "oam_states": 2,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "defeat",
+    "skip": "b",
+    "accept_to_full_intro_frames": 10,
+    "after_12f_intro_to_summary_frames": 5,
+    "oam_states": 2,
+    "animation_and_skip_sram_unchanged": true
+  },
+  {
+    "ending": "defeat",
+    "skip": "start",
+    "accept_to_full_intro_frames": 10,
+    "after_12f_intro_to_summary_frames": 5,
+    "oam_states": 2,
+    "animation_and_skip_sram_unchanged": true
+  }
+]

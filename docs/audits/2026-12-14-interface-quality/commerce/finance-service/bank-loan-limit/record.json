@@ -1,0 +1,156 @@
+{
+  "fixture": "--departure-debt",
+  "state": {
+    "game_bytes": 3833,
+    "current": 115,
+    "world": "Xerxes",
+    "credits": 20000,
+    "debt": 100501,
+    "fuel": 14,
+    "capacity": 14,
+    "hull": 100,
+    "hull_max": 100,
+    "ship": 1,
+    "days": 0,
+    "loan": 0,
+    "spendable": 20000,
+    "wages": 0,
+    "premium": 0,
+    "fees_paid": 0,
+    "no_claim": 0,
+    "water": 0,
+    "water_sell": 37,
+    "nearest": 11,
+    "encounter": 0,
+    "next": 116,
+    "routes": [
+      {
+        "id": 33,
+        "name": "Guinifer",
+        "distance": 12,
+        "wormhole": 0,
+        "status": 10,
+        "required_cash": 0,
+        "cash_paid": 0,
+        "debt_added": 0
+      },
+      {
+        "id": 41,
+        "name": "Japori",
+        "distance": 13,
+        "wormhole": 0,
+        "status": 10,
+        "required_cash": 0,
+        "cash_paid": 0,
+        "debt_added": 0
+      },
+      {
+        "id": 70,
+        "name": "Og",
+        "distance": 13,
+        "wormhole": 0,
+        "status": 10,
+        "required_cash": 0,
+        "cash_paid": 0,
+        "debt_added": 0
+      },
+      {
+        "id": 94,
+        "name": "Stakoron",
+        "distance": 11,
+        "wormhole": 0,
+        "status": 10,
+        "required_cash": 0,
+        "cash_paid": 0,
+        "debt_added": 0
+      },
+      {
+        "id": 116,
+        "name": "Yew",
+        "distance": 11,
+        "wormhole": 0,
+        "status": 10,
+        "required_cash": 0,
+        "cash_paid": 0,
+        "debt_added": 0
+      }
+    ]
+  },
+  "steps": [
+    {
+      "label": "01-entry",
+      "rows": [
+        "Xerxes Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:     20000",
+        "Debt:       100501",
+        "Loan:            0",
+        "Debt: 10% / warp",
+        "BUY/WARP BLOCKED",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        ""
+      ],
+      "sram_sha256": "d54a558fa233bf531d238670a3ff439cb06c6d01a51438f5c2b22176b1752c60",
+      "game_sha256": "3a2ecdc9af29b17394df59588e25e60a7917e29cc17cd83711c1df2a3b004a02"
+    },
+    {
+      "label": "02-quick-loan",
+      "rows": [
+        "Xerxes Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:     20000",
+        "Debt:       100501",
+        "Loan:            0",
+        "Debt: 10% / warp",
+        "BUY/WARP BLOCKED",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "NO FUNDS / LIMIT"
+      ],
+      "sram_sha256": "d54a558fa233bf531d238670a3ff439cb06c6d01a51438f5c2b22176b1752c60",
+      "game_sha256": "3a2ecdc9af29b17394df59588e25e60a7917e29cc17cd83711c1df2a3b004a02"
+    },
+    {
+      "label": "03-loan-editor",
+      "rows": [
+        "Xerxes Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:     20000",
+        "Debt:       100501",
+        "Loan:            0",
+        "Debt: 10% / warp",
+        "BUY/WARP BLOCKED",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "NO FUNDS / LIMIT"
+      ],
+      "sram_sha256": "d54a558fa233bf531d238670a3ff439cb06c6d01a51438f5c2b22176b1752c60",
+      "game_sha256": "3a2ecdc9af29b17394df59588e25e60a7917e29cc17cd83711c1df2a3b004a02"
+    }
+  ]
+}

@@ -1,0 +1,3603 @@
+{
+  "native_capture_count": 423,
+  "native_by_family": {
+    "academy": 74,
+    "academy-ordinary": 54,
+    "achievements": 63,
+    "career": 36,
+    "initial": 41,
+    "legacy": 23,
+    "motion": 10,
+    "ng": 29,
+    "opening": 28,
+    "setup-results": 16,
+    "terminal": 28,
+    "title": 21
+  },
+  "captures": [
+    {
+      "path": "academy/controls.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5d918961141baa52318e9000201f3283d88f060bd113bfeca348e0a419660024"
+    },
+    {
+      "path": "academy/durable-replay-01-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "68748320769df00a06fd83982b6c10291c1029e8ed03d346bd5ba1f0b9df7360"
+    },
+    {
+      "path": "academy/durable-replay-02-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "71370e0c047def7246dc317174cd41a50cf684d787e98096f79fdeff4f1feed3"
+    },
+    {
+      "path": "academy/durable-replay-03-route.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a1b8235c8c4fccbce8f5f230847fd6779d1ead3a33a5cf9afa1f0fa195258968"
+    },
+    {
+      "path": "academy/durable-replay-04-sale.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fad0bc50634b65169c71d22b682ceadfc012248ddf9373a536aef1bcc717dbc0"
+    },
+    {
+      "path": "academy/durable-replay-05-service.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "72acba4af075878acd82218e02a765c52f794c567fe1eec24a8174bc9dc4e52a"
+    },
+    {
+      "path": "academy/durable-replay-06-manual.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e83ecbcee5dc9a1dba78bcac5c249ebe27b753220fc6b721ef9b55c6d30ce913"
+    },
+    {
+      "path": "academy/durable-replay-07-auto.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dedb32a7aa34713b95ee25ce7643a1004b9cb24a27ea1de33051c6265215d2ad"
+    },
+    {
+      "path": "academy/durable-replay-08-paused.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "86f4f7537cb6eb429365fac676ddcf7e7b28bc2314df2ef5e8e8ea6e05f97c95"
+    },
+    {
+      "path": "academy/durable-replay-09-done.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a1e6a9a114445ddeadf65e82881e18c4ac4b21bc7c203789429dd6cda2286c13"
+    },
+    {
+      "path": "academy/durable-replay-arrived-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "24e601b7a894cab37f7c34c99552c9d59edd3c37b65f8c631e870bbb21b8c4cb"
+    },
+    {
+      "path": "academy/durable-replay-arrived-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6dcc7a65b565d2c952b327c445fc261db73dceb68069a4b53d696841bb628fe6"
+    },
+    {
+      "path": "academy/durable-replay-combat-options.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5e9bed52cfffb2c0fdb2b86a3c6ab41012b45c45f23f8b7d9e2bd7371957befd"
+    },
+    {
+      "path": "academy/durable-replay-depart-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6611a18de9e0121f246e924443d033ce61674ee00159333986f92d9b538debd0"
+    },
+    {
+      "path": "academy/durable-replay-equipment-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0e8381e592502d82ecd2ebf6f24a806237986ff9324e1d07336cbcfaea53baa8"
+    },
+    {
+      "path": "academy/durable-replay-laser-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c499e8739e0cb912a95c2e791b545c7bd45d909001ba9158c9ef9804f17fe743"
+    },
+    {
+      "path": "academy/durable-replay-market-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe40e12293b8ea842e50f5154f5156e3ffd6dab898fe0939d60f7b4873aafd06"
+    },
+    {
+      "path": "academy/durable-replay-one-manual-round.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f61d4ac461723bf07329ea522bb00f1f6e568378eab07ce62b3513642d3999d7"
+    },
+    {
+      "path": "academy/durable-replay-save-simulation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b72876d784dc5947b40c367b29b2614b9dde8d42898d6841b3e04832f3764a71"
+    },
+    {
+      "path": "academy/durable-replay-sell-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "95724502d44c10489c1cbcb0f98d51d2a8e5431f5dfd58ac4caaed5aaeecbd58"
+    },
+    {
+      "path": "academy/durable-replay-service-complete.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1b0a264ff019f0a22d4bc855deb171727096af1b8911e086bddb422b0daf5d89"
+    },
+    {
+      "path": "academy/durable-replay-warp-boreal.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0f7c728c105f955130929ae4d2070e279d69f91498cfcf5f8f64b0e299c19cdd"
+    },
+    {
+      "path": "academy/durable-replay-warp-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "59ff216c3b9edb23533c72cec66d901096ce4048a68382e3d3dfa560574474d2"
+    },
+    {
+      "path": "academy/empty-slot-01-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "68748320769df00a06fd83982b6c10291c1029e8ed03d346bd5ba1f0b9df7360"
+    },
+    {
+      "path": "academy/empty-slot-02-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "71370e0c047def7246dc317174cd41a50cf684d787e98096f79fdeff4f1feed3"
+    },
+    {
+      "path": "academy/empty-slot-03-route.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a1b8235c8c4fccbce8f5f230847fd6779d1ead3a33a5cf9afa1f0fa195258968"
+    },
+    {
+      "path": "academy/empty-slot-04-sale.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fad0bc50634b65169c71d22b682ceadfc012248ddf9373a536aef1bcc717dbc0"
+    },
+    {
+      "path": "academy/empty-slot-05-service.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "72acba4af075878acd82218e02a765c52f794c567fe1eec24a8174bc9dc4e52a"
+    },
+    {
+      "path": "academy/empty-slot-06-manual.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e83ecbcee5dc9a1dba78bcac5c249ebe27b753220fc6b721ef9b55c6d30ce913"
+    },
+    {
+      "path": "academy/empty-slot-07-auto.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dedb32a7aa34713b95ee25ce7643a1004b9cb24a27ea1de33051c6265215d2ad"
+    },
+    {
+      "path": "academy/empty-slot-08-paused.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "86f4f7537cb6eb429365fac676ddcf7e7b28bc2314df2ef5e8e8ea6e05f97c95"
+    },
+    {
+      "path": "academy/empty-slot-09-done.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6efa046e25edaf8ced7a635e9838e3cfad48282280d3735fd424f79b7adf2b1b"
+    },
+    {
+      "path": "academy/empty-slot-arrived-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "24e601b7a894cab37f7c34c99552c9d59edd3c37b65f8c631e870bbb21b8c4cb"
+    },
+    {
+      "path": "academy/empty-slot-arrived-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6dcc7a65b565d2c952b327c445fc261db73dceb68069a4b53d696841bb628fe6"
+    },
+    {
+      "path": "academy/empty-slot-depart-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6611a18de9e0121f246e924443d033ce61674ee00159333986f92d9b538debd0"
+    },
+    {
+      "path": "academy/empty-slot-equipment-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0e8381e592502d82ecd2ebf6f24a806237986ff9324e1d07336cbcfaea53baa8"
+    },
+    {
+      "path": "academy/empty-slot-laser-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c499e8739e0cb912a95c2e791b545c7bd45d909001ba9158c9ef9804f17fe743"
+    },
+    {
+      "path": "academy/empty-slot-market-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe40e12293b8ea842e50f5154f5156e3ffd6dab898fe0939d60f7b4873aafd06"
+    },
+    {
+      "path": "academy/empty-slot-one-manual-round.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f61d4ac461723bf07329ea522bb00f1f6e568378eab07ce62b3513642d3999d7"
+    },
+    {
+      "path": "academy/empty-slot-save-simulation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b72876d784dc5947b40c367b29b2614b9dde8d42898d6841b3e04832f3764a71"
+    },
+    {
+      "path": "academy/empty-slot-sell-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "95724502d44c10489c1cbcb0f98d51d2a8e5431f5dfd58ac4caaed5aaeecbd58"
+    },
+    {
+      "path": "academy/empty-slot-service-complete.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1b0a264ff019f0a22d4bc855deb171727096af1b8911e086bddb422b0daf5d89"
+    },
+    {
+      "path": "academy/empty-slot-warp-boreal.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0f7c728c105f955130929ae4d2070e279d69f91498cfcf5f8f64b0e299c19cdd"
+    },
+    {
+      "path": "academy/empty-slot-warp-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "59ff216c3b9edb23533c72cec66d901096ce4048a68382e3d3dfa560574474d2"
+    },
+    {
+      "path": "academy/lesson-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "25440122ebadec630aedb88cf6772335195242a5d6b31e48e608e49c774b3e93"
+    },
+    {
+      "path": "academy/lesson-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2c8716cc6ee0a8d1ead2c2b29aabd1f1a2253c5190453102b7f2974fe18a42ba"
+    },
+    {
+      "path": "academy/lesson-3.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "44cc81112ff58acad8f30d7b314c9b1cb8c2c0ea44f8f2f6e344ce61718e5f87"
+    },
+    {
+      "path": "academy/lesson-4.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "94a5a6dfa48c0f9ce2a78282073d75b750a357f2759030978e98bf3011ca95e3"
+    },
+    {
+      "path": "academy/lesson-5.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8e72f213b5a46bed41bf5319a51b14d43cc33428b55040a721664526589c546f"
+    },
+    {
+      "path": "academy/live-career-01-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "68748320769df00a06fd83982b6c10291c1029e8ed03d346bd5ba1f0b9df7360"
+    },
+    {
+      "path": "academy/live-career-02-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "71370e0c047def7246dc317174cd41a50cf684d787e98096f79fdeff4f1feed3"
+    },
+    {
+      "path": "academy/live-career-03-route.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a1b8235c8c4fccbce8f5f230847fd6779d1ead3a33a5cf9afa1f0fa195258968"
+    },
+    {
+      "path": "academy/live-career-04-sale.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fad0bc50634b65169c71d22b682ceadfc012248ddf9373a536aef1bcc717dbc0"
+    },
+    {
+      "path": "academy/live-career-05-service.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "72acba4af075878acd82218e02a765c52f794c567fe1eec24a8174bc9dc4e52a"
+    },
+    {
+      "path": "academy/live-career-06-manual.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e83ecbcee5dc9a1dba78bcac5c249ebe27b753220fc6b721ef9b55c6d30ce913"
+    },
+    {
+      "path": "academy/live-career-07-auto.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dedb32a7aa34713b95ee25ce7643a1004b9cb24a27ea1de33051c6265215d2ad"
+    },
+    {
+      "path": "academy/live-career-08-paused.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "86f4f7537cb6eb429365fac676ddcf7e7b28bc2314df2ef5e8e8ea6e05f97c95"
+    },
+    {
+      "path": "academy/live-career-09-done.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6efa046e25edaf8ced7a635e9838e3cfad48282280d3735fd424f79b7adf2b1b"
+    },
+    {
+      "path": "academy/live-career-arrived-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "24e601b7a894cab37f7c34c99552c9d59edd3c37b65f8c631e870bbb21b8c4cb"
+    },
+    {
+      "path": "academy/live-career-arrived-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6dcc7a65b565d2c952b327c445fc261db73dceb68069a4b53d696841bb628fe6"
+    },
+    {
+      "path": "academy/live-career-combat-options.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5e9bed52cfffb2c0fdb2b86a3c6ab41012b45c45f23f8b7d9e2bd7371957befd"
+    },
+    {
+      "path": "academy/live-career-depart-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6611a18de9e0121f246e924443d033ce61674ee00159333986f92d9b538debd0"
+    },
+    {
+      "path": "academy/live-career-equipment-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0e8381e592502d82ecd2ebf6f24a806237986ff9324e1d07336cbcfaea53baa8"
+    },
+    {
+      "path": "academy/live-career-laser-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c499e8739e0cb912a95c2e791b545c7bd45d909001ba9158c9ef9804f17fe743"
+    },
+    {
+      "path": "academy/live-career-market-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe40e12293b8ea842e50f5154f5156e3ffd6dab898fe0939d60f7b4873aafd06"
+    },
+    {
+      "path": "academy/live-career-one-manual-round.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f61d4ac461723bf07329ea522bb00f1f6e568378eab07ce62b3513642d3999d7"
+    },
+    {
+      "path": "academy/live-career-save-simulation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b72876d784dc5947b40c367b29b2614b9dde8d42898d6841b3e04832f3764a71"
+    },
+    {
+      "path": "academy/live-career-sell-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "95724502d44c10489c1cbcb0f98d51d2a8e5431f5dfd58ac4caaed5aaeecbd58"
+    },
+    {
+      "path": "academy/live-career-service-complete.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1b0a264ff019f0a22d4bc855deb171727096af1b8911e086bddb422b0daf5d89"
+    },
+    {
+      "path": "academy/live-career-warp-boreal.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0f7c728c105f955130929ae4d2070e279d69f91498cfcf5f8f64b0e299c19cdd"
+    },
+    {
+      "path": "academy/live-career-warp-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "59ff216c3b9edb23533c72cec66d901096ce4048a68382e3d3dfa560574474d2"
+    },
+    {
+      "path": "academy/real-average-prices.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8a18ebc385948c586086e9f04abcd3a336b99065f626b21f6771bfd32f9a9861"
+    },
+    {
+      "path": "academy/real-route-review.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0afea269619c930ed2fdecf4cd11c05942e233cd1f80bc1cfd4193dce06649e6"
+    },
+    {
+      "path": "academy/title-how-to-play.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "74a7af215525a2270128957a6ca56a5f8e2aff18780b3ecbbc6361485c2ac1f6"
+    },
+    {
+      "path": "academy-ordinary/controls.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5d918961141baa52318e9000201f3283d88f060bd113bfeca348e0a419660024"
+    },
+    {
+      "path": "academy-ordinary/lesson-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "25440122ebadec630aedb88cf6772335195242a5d6b31e48e608e49c774b3e93"
+    },
+    {
+      "path": "academy-ordinary/lesson-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2c8716cc6ee0a8d1ead2c2b29aabd1f1a2253c5190453102b7f2974fe18a42ba"
+    },
+    {
+      "path": "academy-ordinary/lesson-3.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "44cc81112ff58acad8f30d7b314c9b1cb8c2c0ea44f8f2f6e344ce61718e5f87"
+    },
+    {
+      "path": "academy-ordinary/lesson-4.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "94a5a6dfa48c0f9ce2a78282073d75b750a357f2759030978e98bf3011ca95e3"
+    },
+    {
+      "path": "academy-ordinary/lesson-5.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8e72f213b5a46bed41bf5319a51b14d43cc33428b55040a721664526589c546f"
+    },
+    {
+      "path": "academy-ordinary/live-career-01-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "43779ca5111f834495245e39e9d6d2e580c83acdba0bebe5003c4597c1d463a3"
+    },
+    {
+      "path": "academy-ordinary/live-career-02-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3d9285358af39fb128d6bff34aa5b5645de644cfd77d5d4d80c6e1f4304f37bc"
+    },
+    {
+      "path": "academy-ordinary/live-career-03-route.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0bc3452c0595d707591cdebfaba8e92af0561b08efa0b58781b0837447e8ef06"
+    },
+    {
+      "path": "academy-ordinary/live-career-04-sale.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "055b4455c3df027ec96bf98c3c4a8edc26eef7ed692720f04db97fb1180330b7"
+    },
+    {
+      "path": "academy-ordinary/live-career-05-service.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "55c9c919dd6e58cadc0369423f25d2a0856036a0dea3c5cd016394b096a0b9b8"
+    },
+    {
+      "path": "academy-ordinary/live-career-06-manual.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c0417f1ed1ae3938e4914ea827512e1bf08419c27630321b917c91e4b040f8f2"
+    },
+    {
+      "path": "academy-ordinary/live-career-07-auto.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6834e4de1e9af37829bf36fbf9c8160458333778b30876cc58047d622560bd1e"
+    },
+    {
+      "path": "academy-ordinary/live-career-08-paused.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a6a7c4ea350b2bf496d994c45cd546007263777ed79fcdda1eb2a2f620ef8d3d"
+    },
+    {
+      "path": "academy-ordinary/live-career-09-done.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2048aae1b9676af062919be372b018038b1a67f29544ab1c063871f7e10a9729"
+    },
+    {
+      "path": "academy-ordinary/live-career-arrived-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ffcd417cee5500a0fe14f35fac7b3eae58b4c4e7378f361e38f91be10e42528c"
+    },
+    {
+      "path": "academy-ordinary/live-career-arrived-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dc8a9a1863dfdef04e5e6fcee48bd1c4174a991cdc9d839ca5f2e183929b7384"
+    },
+    {
+      "path": "academy-ordinary/live-career-combat-options.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5e9bed52cfffb2c0fdb2b86a3c6ab41012b45c45f23f8b7d9e2bd7371957befd"
+    },
+    {
+      "path": "academy-ordinary/live-career-depart-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b57072f0bc65e163528e5773227f75ae6542fc66678ea40116c95d9d43741d3f"
+    },
+    {
+      "path": "academy-ordinary/live-career-equipment-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "df503e6e85b5468c42e8c04e47f39c8da8221db84a2bce02825146c79c17ff88"
+    },
+    {
+      "path": "academy-ordinary/live-career-laser-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2afff89a76fce6481817ce544066656bd0a3347aa1ca143b8e4a2ce86229b646"
+    },
+    {
+      "path": "academy-ordinary/live-career-market-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "adbb20dfb7df44987d2797ce5edab968ac2ba123870347d90c9cc36d244c270b"
+    },
+    {
+      "path": "academy-ordinary/live-career-one-manual-round.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d12cbeb94b88e818e13b935325af29609768f3676c0130e117ba4f4e40a73c64"
+    },
+    {
+      "path": "academy-ordinary/live-career-save-simulation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "98a665192fded0d270869910b6d19bbef1c8a0d984f77a6d2765897dd805bbaa"
+    },
+    {
+      "path": "academy-ordinary/live-career-sell-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ef33ff9132dc49838cabd827d9d5a09db37d8b999f00532d25810f6da778054d"
+    },
+    {
+      "path": "academy-ordinary/live-career-service-complete.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "306d0637a983f8a343a029cf8205e8c12105dafceff4be732cf31dd5c22428e1"
+    },
+    {
+      "path": "academy-ordinary/live-career-warp-boreal.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "72ab002b66f1f40c968729e902818c20f368b424eca3cf1853777b69c1704fe5"
+    },
+    {
+      "path": "academy-ordinary/live-career-warp-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "254cd2a79e3fdfe43612c785a5b5bbf20f754cb747763390b3a875910dee128d"
+    },
+    {
+      "path": "academy-ordinary/real-average-prices.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "71717179bd00ae49c9c8aed818ca736d1a6612be3656a31c9c7cb3c158fee8b8"
+    },
+    {
+      "path": "academy-ordinary/real-route-review.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "da69560937aaa7319b19b9e7ce1af896a5b1947b5f4c784a84924c57915d15d8"
+    },
+    {
+      "path": "academy-ordinary/service-tips/service-tip-fuel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9f326973c9171f9b2d59f42fa65f25371842180a4e216c437ab4c000ca7c49e7"
+    },
+    {
+      "path": "academy-ordinary/service-tips/service-tip-repair.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3a2cd4468b401e1a39d8c8df56b9f7eb22442ed0de83fbf52b619e99542f757b"
+    },
+    {
+      "path": "academy-ordinary/title-careers-01-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "43779ca5111f834495245e39e9d6d2e580c83acdba0bebe5003c4597c1d463a3"
+    },
+    {
+      "path": "academy-ordinary/title-careers-02-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3d9285358af39fb128d6bff34aa5b5645de644cfd77d5d4d80c6e1f4304f37bc"
+    },
+    {
+      "path": "academy-ordinary/title-careers-03-route.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0bc3452c0595d707591cdebfaba8e92af0561b08efa0b58781b0837447e8ef06"
+    },
+    {
+      "path": "academy-ordinary/title-careers-04-sale.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "055b4455c3df027ec96bf98c3c4a8edc26eef7ed692720f04db97fb1180330b7"
+    },
+    {
+      "path": "academy-ordinary/title-careers-05-service.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "55c9c919dd6e58cadc0369423f25d2a0856036a0dea3c5cd016394b096a0b9b8"
+    },
+    {
+      "path": "academy-ordinary/title-careers-06-manual.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c0417f1ed1ae3938e4914ea827512e1bf08419c27630321b917c91e4b040f8f2"
+    },
+    {
+      "path": "academy-ordinary/title-careers-07-auto.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6834e4de1e9af37829bf36fbf9c8160458333778b30876cc58047d622560bd1e"
+    },
+    {
+      "path": "academy-ordinary/title-careers-08-paused.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a6a7c4ea350b2bf496d994c45cd546007263777ed79fcdda1eb2a2f620ef8d3d"
+    },
+    {
+      "path": "academy-ordinary/title-careers-09-done.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2048aae1b9676af062919be372b018038b1a67f29544ab1c063871f7e10a9729"
+    },
+    {
+      "path": "academy-ordinary/title-careers-arrived-buy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ffcd417cee5500a0fe14f35fac7b3eae58b4c4e7378f361e38f91be10e42528c"
+    },
+    {
+      "path": "academy-ordinary/title-careers-arrived-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dc8a9a1863dfdef04e5e6fcee48bd1c4174a991cdc9d839ca5f2e183929b7384"
+    },
+    {
+      "path": "academy-ordinary/title-careers-depart-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b57072f0bc65e163528e5773227f75ae6542fc66678ea40116c95d9d43741d3f"
+    },
+    {
+      "path": "academy-ordinary/title-careers-equipment-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "df503e6e85b5468c42e8c04e47f39c8da8221db84a2bce02825146c79c17ff88"
+    },
+    {
+      "path": "academy-ordinary/title-careers-laser-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2afff89a76fce6481817ce544066656bd0a3347aa1ca143b8e4a2ce86229b646"
+    },
+    {
+      "path": "academy-ordinary/title-careers-market-panel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "adbb20dfb7df44987d2797ce5edab968ac2ba123870347d90c9cc36d244c270b"
+    },
+    {
+      "path": "academy-ordinary/title-careers-one-manual-round.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d12cbeb94b88e818e13b935325af29609768f3676c0130e117ba4f4e40a73c64"
+    },
+    {
+      "path": "academy-ordinary/title-careers-save-simulation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "98a665192fded0d270869910b6d19bbef1c8a0d984f77a6d2765897dd805bbaa"
+    },
+    {
+      "path": "academy-ordinary/title-careers-sell-market.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ef33ff9132dc49838cabd827d9d5a09db37d8b999f00532d25810f6da778054d"
+    },
+    {
+      "path": "academy-ordinary/title-careers-service-complete.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "306d0637a983f8a343a029cf8205e8c12105dafceff4be732cf31dd5c22428e1"
+    },
+    {
+      "path": "academy-ordinary/title-careers-warp-boreal.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "72ab002b66f1f40c968729e902818c20f368b424eca3cf1853777b69c1704fe5"
+    },
+    {
+      "path": "academy-ordinary/title-careers-warp-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "254cd2a79e3fdfe43612c785a5b5bbf20f754cb747763390b3a875910dee128d"
+    },
+    {
+      "path": "academy-ordinary/title-how-to-play.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e08b80178727d04599962d944c790f7c767bd2565b718cb4c99e3fa4dd3e1be5"
+    },
+    {
+      "path": "achievements/category-0.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8d31fd40904f304f65cfb67cf2c392b468910f523961c928c527a88da11c5cf4"
+    },
+    {
+      "path": "achievements/category-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7b8b91dcb85d5f058a2999bc6ae407104caf38eb6080d950dbfb6ae0111cf76e"
+    },
+    {
+      "path": "achievements/category-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d02bb52ee2c90ef14a8df5d3f63976b76b094fac13225badce9c7d4497973383"
+    },
+    {
+      "path": "achievements/category-3.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a2b87c491adb34b596e8e2e069e48fa5b477bd2923444056e88cdbdca68f9233"
+    },
+    {
+      "path": "achievements/category-4.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d3b848f16cf25d8f207b48a4f7f10cc4a2f2c67a3930d2a133ca045ce3549193"
+    },
+    {
+      "path": "achievements/category-5.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "320f8bc3c3cd22e469688c4cc9e3c956802d676935bf2023d6f321afd2138fb6"
+    },
+    {
+      "path": "achievements/category-6.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "61c9b4804d449015354a5c6641b667a6bd464128e658c7807eb043afb4cf4e09"
+    },
+    {
+      "path": "achievements/context-active-career-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8464dd230a27f857cb4ba3ef87184da1214c57252fb6b3615c7fce2d50e4811e"
+    },
+    {
+      "path": "achievements/context-career-explorer.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "47dcac80039655c6366a1448eda1024111767b332561d1fd45b0b6f6f6d764d7"
+    },
+    {
+      "path": "achievements/context-title-explorer.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0ad9fbf6526ae65e3d4f45006698a62a8ad271fcef8c907326a673cc3168bc79"
+    },
+    {
+      "path": "achievements/detail-0-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e94c3a093313fa6679530b6d119bae542c38674a8623ca18b0d42a96b49ee090"
+    },
+    {
+      "path": "achievements/detail-0-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e41ef732b26be0cc34f4cc556fe8c28f92b8de71e9b0c4d9613cf60baf826831"
+    },
+    {
+      "path": "achievements/detail-1-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "98501876c00ae48de38d921eeceb900dd3a7a414e3233fe118acc0e18585a8c3"
+    },
+    {
+      "path": "achievements/detail-1-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e6f3dfbd824f1dd43831488c35937bb8cb1057dc2ebf0386be9f58907992795d"
+    },
+    {
+      "path": "achievements/detail-2-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0ad9fbf6526ae65e3d4f45006698a62a8ad271fcef8c907326a673cc3168bc79"
+    },
+    {
+      "path": "achievements/detail-2-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b92e2ff2b41c4961aceaa35f2f57f7fdb251394e1442758f541f4c7bc2612dd6"
+    },
+    {
+      "path": "achievements/detail-3-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e554063e324b2a3e13127024653dd99349376fd4540c93867e75fdcf43de1a97"
+    },
+    {
+      "path": "achievements/detail-3-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "155555946b5947ac0b5517380cdf8996ec98d868b4baf7003669b8bd4a91115b"
+    },
+    {
+      "path": "achievements/detail-4-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ce0b95ec35509da70a813fd28f4ed9e707b3d506fc2d0a2ef56f818791fd4d8c"
+    },
+    {
+      "path": "achievements/detail-4-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9b1c53f2489f45ebea574e3fdafa4470ba3da8003337e06b551ab273898dd14f"
+    },
+    {
+      "path": "achievements/detail-5-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0d4a27bbf37bb405be7fa285b9dd7cae0c96a92575f891c976a6d6637a80eee9"
+    },
+    {
+      "path": "achievements/detail-5-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d3343e0ec08d383c499946df331249d028bf1d01f7ed1c701b97899951c9f395"
+    },
+    {
+      "path": "achievements/detail-6-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a960a89031ef39f35a8ccf896f4076747fc2e95467cddf6d876e5e1f7ce64c0e"
+    },
+    {
+      "path": "achievements/detail-6-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a960a89031ef39f35a8ccf896f4076747fc2e95467cddf6d876e5e1f7ce64c0e"
+    },
+    {
+      "path": "achievements/integrated-career-return.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7edc738a243fd2e51e276c840f336f1957c04052c3d2fa1de4e7de32ccf62cc4"
+    },
+    {
+      "path": "achievements/integrated-earned-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e94c3a093313fa6679530b6d119bae542c38674a8623ca18b0d42a96b49ee090"
+    },
+    {
+      "path": "achievements/integrated-empty-profile-all-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "10908d7f5e418876b93c4f49109f1a5c47d954fd8593e4c088d22d3bf71b6a9a"
+    },
+    {
+      "path": "achievements/integrated-empty-profile-all.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "cfe652530220467b021295a594573c5c82f31cf71becf494a69818a19e2852b6"
+    },
+    {
+      "path": "achievements/integrated-empty-profile-earned.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1c47233353c390ea093a0793fe4087751943e7403b5f3ec1073538def8abd095"
+    },
+    {
+      "path": "achievements/integrated-empty-profile-new.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0d1e707b1b4946ac6e2514b79f5dbb6398562ee543cbd99cf62dddd98c4ed878"
+    },
+    {
+      "path": "achievements/integrated-empty-profile-unfinished-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "10908d7f5e418876b93c4f49109f1a5c47d954fd8593e4c088d22d3bf71b6a9a"
+    },
+    {
+      "path": "achievements/integrated-empty-profile-unfinished.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c52d9a8ed82568bc52018daf5708e50d29af620c2aa4350d7e1f2fce877fc809"
+    },
+    {
+      "path": "achievements/integrated-empty-profile.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c15e5ebc8f19594641f13f41d7d04f27d79809788dfc3f7b0f6981a20c792920"
+    },
+    {
+      "path": "achievements/integrated-explore-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d3dae1a53b5adf9e2811174fcb91fc8ac35c90316756c5bed094ca45b7829af2"
+    },
+    {
+      "path": "achievements/integrated-flight-school.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6efa046e25edaf8ced7a635e9838e3cfad48282280d3735fd424f79b7adf2b1b"
+    },
+    {
+      "path": "achievements/integrated-live-career.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8d31fd40904f304f65cfb67cf2c392b468910f523961c928c527a88da11c5cf4"
+    },
+    {
+      "path": "achievements/integrated-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "72934be3bd61c7431905952bc69f9effcf051fad0c6067e2d9ea02fc47c2acff"
+    },
+    {
+      "path": "achievements/integrated-real-trade.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3a1b7d77f461af35c0d46a74afa88bd7a01b68bcdc494b863127c31b0f407485"
+    },
+    {
+      "path": "achievements/integrated-records.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "64336e642b2e5e8688f907463283b0baae575954e3bcbfd53bc383750a87baec"
+    },
+    {
+      "path": "achievements/integrated-restored-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e6e0bba421e73590462a58a096e37e50c25b130475698cb8d4a08bf36b652de2"
+    },
+    {
+      "path": "achievements/integrated-trade-unlock.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e65734ea340e3c92bbacc8c7305624fc16201c0589bcd771eb87b9a214a93466"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-all-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e94c3a093313fa6679530b6d119bae542c38674a8623ca18b0d42a96b49ee090"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-all.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d8a67daaa36ab733d24ce5477ea25e1656539b22ae1dc180bdfc18e710d63410"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-earned-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e94c3a093313fa6679530b6d119bae542c38674a8623ca18b0d42a96b49ee090"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-earned.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f9be2e423763c43659d097aa9ba71dae46f4be921b75b08e5ba48f56c1d2526d"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-new-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e94c3a093313fa6679530b6d119bae542c38674a8623ca18b0d42a96b49ee090"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-new.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5903d54c1a23263c014433017f4dc34cc0b9a55cdf22ce9ea314335baa4235f6"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-unfinished-detail.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f4007f6fa5197646e493e7dddb634f9cf654d314ed969deda951ce6ca25efb81"
+    },
+    {
+      "path": "achievements/integrated-trained-profile-unfinished.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "930fcd6f7bc354b36a99b7dbad259b9663d4b09d77429e767b343c8720581c35"
+    },
+    {
+      "path": "achievements/list-0-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "432d80957708da35d63af2e4eefcc094e618d783ec909bd1e7e8c0e867afca90"
+    },
+    {
+      "path": "achievements/list-0-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f0c5e2be99c768f9cb98cbed2c8e0b48f6f365d7370bdbb30bda3b7b5828868d"
+    },
+    {
+      "path": "achievements/list-1-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c98cd6ad07f1534d532ac9447aa4459d450199e8977f96a8b5d898f83e138b48"
+    },
+    {
+      "path": "achievements/list-1-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d3e15af5dea54318f7f35ab75c33d63a4372e28d262accf928ded8aa0156073b"
+    },
+    {
+      "path": "achievements/list-2-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "379e12d9b6729fac5390fd144f3c157eab4caf1d4463453aa28249fbd673d2a6"
+    },
+    {
+      "path": "achievements/list-2-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "435eb32106b9572213bb4135dfe148974d6891b50b30957a3a303b31edba1143"
+    },
+    {
+      "path": "achievements/list-3-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8a8417ff00fce20ee996910255ceb2c5bfe10409f1ad7d0a8f3967567f9c907c"
+    },
+    {
+      "path": "achievements/list-3-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "734194a05f44f0fe2ce0b61386d1c8b00a0a2ff59e551cb1acd28afa9ae36a37"
+    },
+    {
+      "path": "achievements/list-4-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8920d5f5ce6c5a4474359fd193f1cd6407e395967f5691115af22ed37e9b6502"
+    },
+    {
+      "path": "achievements/list-4-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8b78dc72874c8d2044aa7e76603359f746c99003de644d8f73529e04e9825304"
+    },
+    {
+      "path": "achievements/list-5-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "28a40163f48f97e56a8777e55c4e25d187aca93e1ee38222f54787ad58950ad4"
+    },
+    {
+      "path": "achievements/list-5-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "60ddd90009a4114e4e5a93e82f5e652c1267433e3aa51f55c5eaa83b2f2dad3a"
+    },
+    {
+      "path": "achievements/list-6-first.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0ec793e60555a9e0cc894df53210d6b4a54c2e9e6e3c8495f78562f7bbff2aa1"
+    },
+    {
+      "path": "achievements/list-6-next.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5c620a38d31190a549420ab311244d1ba8f99dc90aa8ee8b5f6474c16a6f6d8f"
+    },
+    {
+      "path": "career/integrated-dossier.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "16af3d8eefcc6fedf1f27b6189320aa28eef4fd6f4f03b8dcd48622c13cfa74c"
+    },
+    {
+      "path": "career/integrated-flight-options-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3fbf3302e9c68a16e33f99004714a0581efab52f6e555b017c5608d5e46ae7a2"
+    },
+    {
+      "path": "career/integrated-flight-options-10.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "da233acaa59a618a28e4842ab5f525c77458af426a53d3ff77efdabaf916e285"
+    },
+    {
+      "path": "career/integrated-flight-options-11.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "86499b9a8b160a979929a15a44f831aebf6d6282caebed379b154f4748ea6632"
+    },
+    {
+      "path": "career/integrated-flight-options-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9e73ad4fa61389fb695ccc74971c9f600f12c8dfac04f4af0981fe3a2626cabb"
+    },
+    {
+      "path": "career/integrated-flight-options-3.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e1c23abb1976fb9943a7bcf16d66d583ad939de6fa01a56b418f0c7516ebc10c"
+    },
+    {
+      "path": "career/integrated-flight-options-4.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "bfa045ac28aaf423c62ae3a8043965bc503dd3e8e29d3457877336510450df75"
+    },
+    {
+      "path": "career/integrated-flight-options-5.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "cae327a397368da170ab52b9e0b38a368016f5ae02e0e0d8dc82153bcc0c68b1"
+    },
+    {
+      "path": "career/integrated-flight-options-6.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "90c864557cc6024c1557d12be4c552d08387522b88c4a101cd51190f3c9a42e2"
+    },
+    {
+      "path": "career/integrated-flight-options-7.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "27b1bfa7a9629ef5dcad8b812c9000266d3f93074f39d4f5b6302edf809556bc"
+    },
+    {
+      "path": "career/integrated-flight-options-8.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c308b3f21c3f41f42a9144713f4825c161d2cd77792991e9e1979414bc454718"
+    },
+    {
+      "path": "career/integrated-flight-options-9.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "970125947c340f0947fa87e15addc9a338791708b1446aab93b50dafef2e1a1c"
+    },
+    {
+      "path": "career/integrated-flight-options.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "861bfdcf307e2e813b9906d18c3c0f82bd020db4effdd0eaef6f9fd9e0644f99"
+    },
+    {
+      "path": "career/integrated-lifetime.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "87b78a8d4e4b75984671d602254b8f98da52da43f719309ec51187be61e83972"
+    },
+    {
+      "path": "career/integrated-rankings.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "64336e642b2e5e8688f907463283b0baae575954e3bcbfd53bc383750a87baec"
+    },
+    {
+      "path": "career/integrated-retire-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1b60b8477313e47b7a21407069b1a69aecba181b1f911245ddabc6836acfcc35"
+    },
+    {
+      "path": "career/integrated-slots.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "394c5407451442d8e3d235a32da49011a3f4b7f56bd50da459c3cca6f243e058"
+    },
+    {
+      "path": "career/integrated-stats.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c065093369e432501d8a6158fe85ef66231ed3b9700921ff6e69a0680dcaa74f"
+    },
+    {
+      "path": "career/ordinary-dossier.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "36e41ec222ed3f9f36328e72a3ba7df4f20cd4e802b36fdb78000d6a686666df"
+    },
+    {
+      "path": "career/ordinary-flight-options-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3fbf3302e9c68a16e33f99004714a0581efab52f6e555b017c5608d5e46ae7a2"
+    },
+    {
+      "path": "career/ordinary-flight-options-10.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "da233acaa59a618a28e4842ab5f525c77458af426a53d3ff77efdabaf916e285"
+    },
+    {
+      "path": "career/ordinary-flight-options-11.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "86499b9a8b160a979929a15a44f831aebf6d6282caebed379b154f4748ea6632"
+    },
+    {
+      "path": "career/ordinary-flight-options-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9e73ad4fa61389fb695ccc74971c9f600f12c8dfac04f4af0981fe3a2626cabb"
+    },
+    {
+      "path": "career/ordinary-flight-options-3.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e1c23abb1976fb9943a7bcf16d66d583ad939de6fa01a56b418f0c7516ebc10c"
+    },
+    {
+      "path": "career/ordinary-flight-options-4.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "bfa045ac28aaf423c62ae3a8043965bc503dd3e8e29d3457877336510450df75"
+    },
+    {
+      "path": "career/ordinary-flight-options-5.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "cae327a397368da170ab52b9e0b38a368016f5ae02e0e0d8dc82153bcc0c68b1"
+    },
+    {
+      "path": "career/ordinary-flight-options-6.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "90c864557cc6024c1557d12be4c552d08387522b88c4a101cd51190f3c9a42e2"
+    },
+    {
+      "path": "career/ordinary-flight-options-7.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "27b1bfa7a9629ef5dcad8b812c9000266d3f93074f39d4f5b6302edf809556bc"
+    },
+    {
+      "path": "career/ordinary-flight-options-8.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c308b3f21c3f41f42a9144713f4825c161d2cd77792991e9e1979414bc454718"
+    },
+    {
+      "path": "career/ordinary-flight-options-9.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "970125947c340f0947fa87e15addc9a338791708b1446aab93b50dafef2e1a1c"
+    },
+    {
+      "path": "career/ordinary-flight-options.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "861bfdcf307e2e813b9906d18c3c0f82bd020db4effdd0eaef6f9fd9e0644f99"
+    },
+    {
+      "path": "career/ordinary-lifetime.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ea51f438a33a00ce85a3168b218efefe49127f836ff460d6096526e6f6794257"
+    },
+    {
+      "path": "career/ordinary-rankings.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6d8da964ee67b13b9b416272819308b7ece0540ac2d60ef4e75f458e40ebabdc"
+    },
+    {
+      "path": "career/ordinary-retire-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "369e70d54a7150bd1af3d94a45362ccb43a41b27992edd2b9c1fd4c759711017"
+    },
+    {
+      "path": "career/ordinary-slots.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0dcd682eafd38729668d00b9e4ea7a8ad53687538bf49744260f65eaf48eaa95"
+    },
+    {
+      "path": "career/ordinary-stats.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7456339ce75b2e7f5245e84983bdc1c90828b5efe4bf5cfce3c1ff991ca760ac"
+    },
+    {
+      "path": "comparisons/academy-help-2x.png",
+      "size": [
+        1408,
+        744
+      ],
+      "sha256": "efdc8262b3e20e8bdf59f7f0506bd82368b5934b41685274d29393b5eb6d2dc7"
+    },
+    {
+      "path": "comparisons/academy-help-native.png",
+      "size": [
+        704,
+        372
+      ],
+      "sha256": "c70c9ede20d90bd6fb5e7ccb7d10afe06b8941af2a3ed174fafb3cdffb001e75"
+    },
+    {
+      "path": "comparisons/achievement-browser-2x.png",
+      "size": [
+        1056,
+        744
+      ],
+      "sha256": "c2cf5f56e8d5aad7b90c199e5b62c2b5cb4daba2284a5ba71790e7f1aad53a45"
+    },
+    {
+      "path": "comparisons/achievement-browser-native.png",
+      "size": [
+        528,
+        372
+      ],
+      "sha256": "a3a469254299e81dba71c82093138a024c6d59e93f38728a9ba9bb870c1b5b16"
+    },
+    {
+      "path": "comparisons/achievement-context-2x.png",
+      "size": [
+        1056,
+        396
+      ],
+      "sha256": "34f113e1e27a54fc698afd6a1283c487f2b1b4b69a89963142556120ea796900"
+    },
+    {
+      "path": "comparisons/achievement-context-native.png",
+      "size": [
+        528,
+        198
+      ],
+      "sha256": "464f8afc482f099fb56e9e7d538cdd63e09695ded28bb8e7fb56f62736e25545"
+    },
+    {
+      "path": "comparisons/achievement-context.png",
+      "size": [
+        528,
+        174
+      ],
+      "sha256": "aded18984b6cf80bcd89a77ec404456d287b7bcfd8c92c0cab3ee61c43991559"
+    },
+    {
+      "path": "comparisons/blank-name-2x.png",
+      "size": [
+        1056,
+        396
+      ],
+      "sha256": "b0a74d911d397384d0ebf16273ff4243ac8b9c79bd808be0cac6fa0104afccdf"
+    },
+    {
+      "path": "comparisons/blank-name-native.png",
+      "size": [
+        528,
+        198
+      ],
+      "sha256": "8b202f04989401ea28e30a9157ab96e7a4d3f4e2c9e33ef70cfb619b603f30cc"
+    },
+    {
+      "path": "comparisons/career-compositions-native.png",
+      "size": [
+        704,
+        542
+      ],
+      "sha256": "ed0133b000cb7a522861abddc5c2b56effe45c8791caa85184db3ff0f5036b87"
+    },
+    {
+      "path": "comparisons/endings-2x.png",
+      "size": [
+        1056,
+        1092
+      ],
+      "sha256": "07fb417d6fdd8f324276b6509d6bcf6b1b52db89ca0767b90f71da4ada7f74d9"
+    },
+    {
+      "path": "comparisons/endings-native.png",
+      "size": [
+        528,
+        546
+      ],
+      "sha256": "3f03405f284da1f07ab8a578a0004bb2a45e74691467a851a2296a67a276fc3c"
+    },
+    {
+      "path": "comparisons/legacy-polish-2x.png",
+      "size": [
+        1056,
+        1092
+      ],
+      "sha256": "304631d2f771c551f34c9cfdc967a788f50d1a1e6036e45660f7f9aa222e7adb"
+    },
+    {
+      "path": "comparisons/legacy-polish-native.png",
+      "size": [
+        528,
+        546
+      ],
+      "sha256": "51f1c05fb1eb746d6e03353836b8d3da278d86f91e5f39761639441c94cfca81"
+    },
+    {
+      "path": "comparisons/opening-2x.png",
+      "size": [
+        1408,
+        744
+      ],
+      "sha256": "301b77da0bbeed281ef1b9a750fe8d99da361b5ab1977cdda5dbe52748ec258c"
+    },
+    {
+      "path": "comparisons/opening-native.png",
+      "size": [
+        704,
+        372
+      ],
+      "sha256": "b914288e9a90551b5fe54ab373c0375d12a4c7fdc14ba82ca621bd91a2702b0e"
+    },
+    {
+      "path": "comparisons/practice-2x.png",
+      "size": [
+        1408,
+        1092
+      ],
+      "sha256": "3ae93bfc099357990907ebfa48637018bf2c65804e060f405a82c06b5994b798"
+    },
+    {
+      "path": "comparisons/practice-native.png",
+      "size": [
+        704,
+        546
+      ],
+      "sha256": "bacc26833e92cfeeee8d9f3430708712dbc1f5b5cc0ee1cc1c3b8f4faedcf99b"
+    },
+    {
+      "path": "comparisons/ranking-loss.png",
+      "size": [
+        352,
+        174
+      ],
+      "sha256": "8ad9b45bdf2ecacaed510d32278eea49ae87340d97becaece57b19d71c3abb19"
+    },
+    {
+      "path": "comparisons/rankings-polish-2x.png",
+      "size": [
+        1056,
+        744
+      ],
+      "sha256": "f879ecbd286595de811298c748a0789cc4e7a60ac47e736fefcfc3722a86a803"
+    },
+    {
+      "path": "comparisons/rankings-polish-native.png",
+      "size": [
+        528,
+        372
+      ],
+      "sha256": "170743f9f07fe717aeb72d4e32f607f63211555bf09dfdc4cc41cb999536fedd"
+    },
+    {
+      "path": "comparisons/setup-polish-2x.png",
+      "size": [
+        1056,
+        744
+      ],
+      "sha256": "5d6a95b29a8a9144d380c5aa896224f1dd549529a53cfb54e9cc836a96b9216a"
+    },
+    {
+      "path": "comparisons/setup-polish-native.png",
+      "size": [
+        528,
+        372
+      ],
+      "sha256": "6e218ee308795de80151ec6a09d38e3b99d6f4f31a1dfc1864a8cff4cd859de5"
+    },
+    {
+      "path": "initial/active-cancel-cancelled-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "021619db940168b7d9565543788330848dd91799d6d44de3826155a41227000a"
+    },
+    {
+      "path": "initial/active-cancel-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ac3efadf431de00874ec74d4b7cb1ef94cfddec1223c7ce16e9985957e03e0d0"
+    },
+    {
+      "path": "initial/active-cancel-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/active-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4b619e86704484defa77392f1ef2fbe3ccda07b5e9eab392c02e06773023024e"
+    },
+    {
+      "path": "initial/active-reference-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7f11e8652b9fb3b653cd8bb0d27ef2b4a61f6d35090f655fc213f03f063ded4a"
+    },
+    {
+      "path": "initial/active-reference-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/active-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4b619e86704484defa77392f1ef2fbe3ccda07b5e9eab392c02e06773023024e"
+    },
+    {
+      "path": "initial/active-retry-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ac3efadf431de00874ec74d4b7cb1ef94cfddec1223c7ce16e9985957e03e0d0"
+    },
+    {
+      "path": "initial/active-retry-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7f11e8652b9fb3b653cd8bb0d27ef2b4a61f6d35090f655fc213f03f063ded4a"
+    },
+    {
+      "path": "initial/active-retry-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/bonus-cancel-cancelled-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b94443d561dacb77584854363c741dffa514f14c407eeb5c81cbc15450f87ffd"
+    },
+    {
+      "path": "initial/bonus-cancel-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ac3efadf431de00874ec74d4b7cb1ef94cfddec1223c7ce16e9985957e03e0d0"
+    },
+    {
+      "path": "initial/bonus-cancel-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "35e5d05d27522ef2316f61f18c6741ad4d263db03b2910393fad03c3ac12da0e"
+    },
+    {
+      "path": "initial/bonus-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2bf22c7e38713783e3a45075eff5334f95d11b8a8041d002310c948d992c054d"
+    },
+    {
+      "path": "initial/bonus-reference-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6a75c0bb49838f7b35f9b5540fcb03b38545424f9b384d40c72e86e95fd7fa8c"
+    },
+    {
+      "path": "initial/bonus-reference-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "35e5d05d27522ef2316f61f18c6741ad4d263db03b2910393fad03c3ac12da0e"
+    },
+    {
+      "path": "initial/bonus-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2bf22c7e38713783e3a45075eff5334f95d11b8a8041d002310c948d992c054d"
+    },
+    {
+      "path": "initial/bonus-retry-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ac3efadf431de00874ec74d4b7cb1ef94cfddec1223c7ce16e9985957e03e0d0"
+    },
+    {
+      "path": "initial/bonus-retry-moon-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "540ee9cc8e1e8e71e3cea1c330d5e37c9ec5262487909867d5502062e9600cf9"
+    },
+    {
+      "path": "initial/bonus-retry-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6a75c0bb49838f7b35f9b5540fcb03b38545424f9b384d40c72e86e95fd7fa8c"
+    },
+    {
+      "path": "initial/bonus-retry-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "35e5d05d27522ef2316f61f18c6741ad4d263db03b2910393fad03c3ac12da0e"
+    },
+    {
+      "path": "initial/completed-cancel-cancelled-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b94443d561dacb77584854363c741dffa514f14c407eeb5c81cbc15450f87ffd"
+    },
+    {
+      "path": "initial/completed-cancel-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ac3efadf431de00874ec74d4b7cb1ef94cfddec1223c7ce16e9985957e03e0d0"
+    },
+    {
+      "path": "initial/completed-cancel-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/completed-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1dc7ad11eb0f3994371b2da621853090f96ca82cd5bf95ca82c0ccc17c6c455a"
+    },
+    {
+      "path": "initial/completed-reference-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4436fe8d966c1b1dc0403744026e510b8985534b905bf374a4196b39f30d87b4"
+    },
+    {
+      "path": "initial/completed-reference-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/completed-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1dc7ad11eb0f3994371b2da621853090f96ca82cd5bf95ca82c0ccc17c6c455a"
+    },
+    {
+      "path": "initial/completed-retry-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ac3efadf431de00874ec74d4b7cb1ef94cfddec1223c7ce16e9985957e03e0d0"
+    },
+    {
+      "path": "initial/completed-retry-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4436fe8d966c1b1dc0403744026e510b8985534b905bf374a4196b39f30d87b4"
+    },
+    {
+      "path": "initial/completed-retry-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/empty-cancel-cancelled-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4b47540f6b87da7f039496100de0e0110e0889409471288a20941a52659d642d"
+    },
+    {
+      "path": "initial/empty-cancel-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "eb08b66f378a656397886268f0ae73b4556d2f3312f99dc39619ffade934e139"
+    },
+    {
+      "path": "initial/empty-cancel-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/empty-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "22c2a89a8c8efcfdb35e5741e5f71767ef400a262fc77a5fbd66d6a14fd90f24"
+    },
+    {
+      "path": "initial/empty-reference-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5afc6c139e057da266e6753254161a2567b6be681567dfaf4c3e514e41c148ad"
+    },
+    {
+      "path": "initial/empty-reference-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "initial/empty-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "22c2a89a8c8efcfdb35e5741e5f71767ef400a262fc77a5fbd66d6a14fd90f24"
+    },
+    {
+      "path": "initial/empty-retry-failed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "eb08b66f378a656397886268f0ae73b4556d2f3312f99dc39619ffade934e139"
+    },
+    {
+      "path": "initial/empty-retry-retired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5afc6c139e057da266e6753254161a2567b6be681567dfaf4c3e514e41c148ad"
+    },
+    {
+      "path": "initial/empty-retry-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fe2fdcc531b1c02567cc0435b24c0582bae02fd8f4410bf3dacd3ddc481fe89c"
+    },
+    {
+      "path": "legacy/contract-accepted-travel.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "3a3e260f059e9b1dad5911f7a43383abc848010390a80a934786ebc68252197a"
+    },
+    {
+      "path": "legacy/contract-before-delivery.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dd4a34d395418e53e71f3d7612260ca9d8ca9aed134da84b1473840ee09ccc17"
+    },
+    {
+      "path": "legacy/contract-before-payment.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "cee649d17f91e734451de24097141f40dff1ca918a1db93b363dacacff0c0543"
+    },
+    {
+      "path": "legacy/contract-expired.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "82b8adc6652c47353c5e8b439207f6356d5e690bdc86edf7a580106d6ae94942"
+    },
+    {
+      "path": "legacy/contract-receipt.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "29e6d06f39883fb4bbe5ac13c145bb152376051f8bb61d67864537b7f2074aa3"
+    },
+    {
+      "path": "legacy/integrated-explore-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9b5e05ee182512d10b0093093e4d97da29c50706dc8a20fdff50abebee24dd82"
+    },
+    {
+      "path": "legacy/integrated-explore-visited.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9b5e05ee182512d10b0093093e4d97da29c50706dc8a20fdff50abebee24dd82"
+    },
+    {
+      "path": "legacy/legacy-accepted.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e1cca540ea41e1660253f6ed557ef6ccc1d1bf38fd0a2f2cb4a12ba9c136ab10"
+    },
+    {
+      "path": "legacy/legacy-claimed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "af170fe69f0689a441e55f11af8ecaffe26dbb8f41ad56cc0f267d8b20009350"
+    },
+    {
+      "path": "legacy/legacy-contract-delivery.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "dd4a34d395418e53e71f3d7612260ca9d8ca9aed134da84b1473840ee09ccc17"
+    },
+    {
+      "path": "legacy/legacy-contract-ending.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c2eeb4fae1e8332a0166f81fbea49f94c6a7e698e14ab057dbe829fc0f1eb225"
+    },
+    {
+      "path": "legacy/legacy-contract-news.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0ca85c7df2a66f120eb5f9d5f2a2f8ed22112e464cc73aedd7dcdef1764b4784"
+    },
+    {
+      "path": "legacy/legacy-contract-offer.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7618221b3fbbbf07b42911051b9cf2b844730de4fcadb9a1f6680cb98367a2d0"
+    },
+    {
+      "path": "legacy/legacy-contract-paid.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6da46126971743296ce90d674bc85889afbca820d15411d6fce0e3dc833ab625"
+    },
+    {
+      "path": "legacy/legacy-filing.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9d19f5109e794715e411410b1ed13736b242036b923ea1e421004e4a03ad63a6"
+    },
+    {
+      "path": "legacy/legacy-lifetime.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5f34b2760bd1751c5e1a6e7f88575518cdce30bc0d4a23cf97bfe914b0d4afa9"
+    },
+    {
+      "path": "legacy/legacy-newspaper.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e31b34134acd825dc6befb391e3f5088cbf21bdfae344e47aad3e654c035174f"
+    },
+    {
+      "path": "legacy/legacy-quest-log.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d591626ba4a451cb8ea32ce3d02bafd927928b4b0d7fe6b7860841184d03f046"
+    },
+    {
+      "path": "legacy/legacy-report.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e08f14c114ae81468ea0282dfdd6c8ccb10887355bfa68f11ff69d9d0f1cb91c"
+    },
+    {
+      "path": "legacy/none-left-no-dispatch.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "77ee9401daa88d53f080b0990a7ea7dd0c7a2ad2832edb349bf4d65f31d60ed0"
+    },
+    {
+      "path": "legacy/none-quest-log.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "77ee9401daa88d53f080b0990a7ea7dd0c7a2ad2832edb349bf4d65f31d60ed0"
+    },
+    {
+      "path": "legacy/unread-left-no-dispatch.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "755304fdbfc5c1a3d7f0604de243e6ced07586cc112679b41024c2c21a80a20a"
+    },
+    {
+      "path": "legacy/unread-quest-log.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "755304fdbfc5c1a3d7f0604de243e6ced07586cc112679b41024c2c21a80a20a"
+    },
+    {
+      "path": "motion/defeat-intro.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "741b69126970223ce4fa1a3d675a63daf171b502949157b8f4f972d4b7fca34f"
+    },
+    {
+      "path": "motion/defeat-summary.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8f25e23110960700fcf67626af7497019b0fbd666c50a19d93dd946a4a92694c"
+    },
+    {
+      "path": "motion/descent-10.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "b88b15e54b14875cdf8d64899628e74addf10e9f6cf2def0f41c33ec7c13390a"
+    },
+    {
+      "path": "motion/descent-24.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5694720a3cd5c5160a44475171d152fce93d982a9edfcdbdfb74bfefb11cc772"
+    },
+    {
+      "path": "motion/descent-31.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5694720a3cd5c5160a44475171d152fce93d982a9edfcdbdfb74bfefb11cc772"
+    },
+    {
+      "path": "motion/descent-start.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "cdda08ae39422262348e4c107940a0734d11800456c0eb6381f02bbb29995a10"
+    },
+    {
+      "path": "motion/moon-reduced-motion.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9b65a1eb2ce34f2d6d44ae0ae3f3085e7219e080825114d61fce2de40efd3043"
+    },
+    {
+      "path": "motion/moon-summary.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9b65a1eb2ce34f2d6d44ae0ae3f3085e7219e080825114d61fce2de40efd3043"
+    },
+    {
+      "path": "motion/retirement-intro.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "687b9489a1bc4093b69ed909a446bf029006e137d974dd857c4624fd952ee1b0"
+    },
+    {
+      "path": "motion/retirement-summary.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5bea9f3eed067a39d407df4da6a8b14eb3f4a77adc17f4a0d93d33aa052679ed"
+    },
+    {
+      "path": "ng/classic-defeat-ranking.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f4d614b856e22fd21546037298b2942f2602bf0d3f157cbc6cc6f83375ecd5a6"
+    },
+    {
+      "path": "ng/ng-bonus.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "adce6e17311b6bbb06a66e2f194b91d07fe162485e6856177aefcac46c8e5331"
+    },
+    {
+      "path": "ng/ng-challenge-brief.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "799ce62ae10b3d79136a9560875a4b3c4c5972e88af95ac9191babcfabd142c3"
+    },
+    {
+      "path": "ng/ng-challenge-ranking.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e400cd2a955030d65d8055aa8e4204946cec56159a651d339d25fa05362a3e65"
+    },
+    {
+      "path": "ng/ng-challenge-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "39cb9709f4c19d989afa322e469c01037d526a17f106d09570ef29808c065a2b"
+    },
+    {
+      "path": "ng/ng-classic-rank.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e60a7ac023ed1651956661e6cf78001d342d4de8bfbf8caeef899aa15305c928"
+    },
+    {
+      "path": "ng/ng-defeat-ranking.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "807e0b959377b68d5cf8216225fb8a4cf6577ca83ea028f3b1b7dacbb99e1e6f"
+    },
+    {
+      "path": "ng/ng-guide-beginner.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c803e6047dfb894fb07865ce53ff8b24d7318a1851e75689ee9015db8d5fef61"
+    },
+    {
+      "path": "ng/ng-guide-easy.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8fd7639fea665b5188b38fbb23fc2b2b8a80e2ab32a8fbc0fd3f07c5aaf79766"
+    },
+    {
+      "path": "ng/ng-guide-hard.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "9adba37de6f697e7f76100383c018e7759321c638b647681c4006e74ba6ee18c"
+    },
+    {
+      "path": "ng/ng-guide-impossible.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "699931f56750676d50c5f0a6644bc92e99292a36d382d4821038693a5a9945d6"
+    },
+    {
+      "path": "ng/ng-guide-normal.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2c6f07ecea97284bf4dfedb3401245d2fb8e4428d63f5ae34b2d4ca9c445389d"
+    },
+    {
+      "path": "ng/ng-impossible-plus-brief.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "566213022e865ba1a6fd05cb3f8dda9b2679f64c9e0132a786cb696961f3efd3"
+    },
+    {
+      "path": "ng/ng-impossible-plus-full.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c55fa0f15b25645c90e5baf02f449b3bca3dc2c1d256ee2ad741a350bc5d2e63"
+    },
+    {
+      "path": "ng/ng-impossible-plus-ranking.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fb120687600da2b6634e9feb701bca5a0596acfe628fed78fbd582ddf1651c7e"
+    },
+    {
+      "path": "ng/ng-impossible-plus-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c66bf37e891c2736255b27c8207addf9c975a3c345bd6cc70181122343b4fc37"
+    },
+    {
+      "path": "ng/ng-locked.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7a36407a8f372ef16281f441b80541c3739e24d054bc86ff2e4a4569b40b01f5"
+    },
+    {
+      "path": "ng/ng-optional.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "39b7d13e14bc1a21894e1ffca414397436ee8b2d84c48705ceb4d56408565d79"
+    },
+    {
+      "path": "ng/ng-personal-best.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "18724d99bcda096dc6dca97979cb2ce238bcacd8399a43f68a50ee0efe3c9ca0"
+    },
+    {
+      "path": "ng/ng-purist-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "aeebf219948a1d5a763008b03f78029fb36429546b7f9ac1078bbd5b07830971"
+    },
+    {
+      "path": "ng/ng-rank.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f507f0c805466a52408f108cecf904366e1c9176a34b33ca9d93dded29c216cc"
+    },
+    {
+      "path": "ng/ng-replay.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "36790e03a58cead404bb7f035fdc145e230662f15e6b96ebcf477d02ffdb486d"
+    },
+    {
+      "path": "ng/ng-result-restored.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8eee5e4bc4ab10ef4f86feb30764524a48af4e432f437bc01f8cc3d6ac265293"
+    },
+    {
+      "path": "ng/ng-result-unlock.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "fd8cea51a8aed83b4e43832c2418fe6ce58236b9ced82ab6ce7cae31a380710b"
+    },
+    {
+      "path": "ng/ng-rule-police-state.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "113bf0018cc539c701ecc6a178b563b6f0d71e252e7769bc35fb60c3ddaf7b2f"
+    },
+    {
+      "path": "ng/ng-rule-trade-embargo.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d9d108f9c3f37a56a25b8bf66c7f397345ac2de46adadd866612396eab5de4a1"
+    },
+    {
+      "path": "ng/ng-rule-warzone.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "66d4e0dd6c735cfe4fa8b3a1f283f8bedfda78fc209dd9961b08f86d4f13db13"
+    },
+    {
+      "path": "ng/ng-rule-wormhole-net.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d727fd3a4a62e13f16d0f12e17e769d454e0d188d147e6d5f48979c351ba5d88"
+    },
+    {
+      "path": "ng/ng-unused-confirm.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "aeef7fb83e3ab6682273b23ee93ac4269860cb94eca9cb4ba87fa30f95730ec8"
+    },
+    {
+      "path": "opening/integrated-credits.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "84532552b269ba1c375d255167f11bdaf31b81f26fe83869a55b70ff43fd2b26"
+    },
+    {
+      "path": "opening/integrated-custom.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "df9a223ca55977e29dec4327fd60aafdbef678c030ff45446644a9f258dbf11a"
+    },
+    {
+      "path": "opening/integrated-empty-after-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f8c2fd5407d3b2e2ea6c3b8d5e436effe77d6952744df20415424e1a0a99e426"
+    },
+    {
+      "path": "opening/integrated-empty-before-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f8c2fd5407d3b2e2ea6c3b8d5e436effe77d6952744df20415424e1a0a99e426"
+    },
+    {
+      "path": "opening/integrated-empty-name-comparison.png",
+      "size": [
+        528,
+        174
+      ],
+      "sha256": "63f05adcfd275e082752fce7829a29422451e08a2cdf440b76a8c3d0f2dab624"
+    },
+    {
+      "path": "opening/integrated-first-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0c99fac6bc3934d5ae83bf631f18681904d6c88183926d8a9fc668474278cb15"
+    },
+    {
+      "path": "opening/integrated-generation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "907d49ccd0a2226a6604c48a4dfd9116559c0c08d2496d9e49dbbd221c5308bc"
+    },
+    {
+      "path": "opening/integrated-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "74a7af215525a2270128957a6ca56a5f8e2aff18780b3ecbbc6361485c2ac1f6"
+    },
+    {
+      "path": "opening/integrated-one-letter-accepted.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f4e06a272116fb0c02b6622c66d735118e803ba6ad13793f9571a180a9f7de83"
+    },
+    {
+      "path": "opening/integrated-one-letter.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "64156a33783f45998a73bb199a7d16df01e9ffb122fb69ccde2ec8fd0b91be9b"
+    },
+    {
+      "path": "opening/integrated-picker.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "46ec6fa2265f8446489ff4a7ad8c5dd171c33430d9ce3faae4b0b5f8a4233dff"
+    },
+    {
+      "path": "opening/integrated-replacement.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d959b0c92302b081163b01510b8717caab809050cb15b8e2d73af42a79c621b0"
+    },
+    {
+      "path": "opening/integrated-setup-unspent.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c5ecadb0b96bedbf2a36e0a37efa0c22317268d1f0da165d274176c8f3cf3d83"
+    },
+    {
+      "path": "opening/integrated-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "02593702f0af0c393a2dc300f4821f655db90c11b4c9fd8a429a03299840f999"
+    },
+    {
+      "path": "opening/integrated-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c251dbca6a3ec4fac53ea063f5a552e5d9cd231c984d1d146ab20332c06e2b05"
+    },
+    {
+      "path": "opening/ordinary-credits.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "84532552b269ba1c375d255167f11bdaf31b81f26fe83869a55b70ff43fd2b26"
+    },
+    {
+      "path": "opening/ordinary-custom.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "df9a223ca55977e29dec4327fd60aafdbef678c030ff45446644a9f258dbf11a"
+    },
+    {
+      "path": "opening/ordinary-empty-after-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f8c2fd5407d3b2e2ea6c3b8d5e436effe77d6952744df20415424e1a0a99e426"
+    },
+    {
+      "path": "opening/ordinary-empty-before-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f8c2fd5407d3b2e2ea6c3b8d5e436effe77d6952744df20415424e1a0a99e426"
+    },
+    {
+      "path": "opening/ordinary-empty-name-comparison.png",
+      "size": [
+        528,
+        174
+      ],
+      "sha256": "63f05adcfd275e082752fce7829a29422451e08a2cdf440b76a8c3d0f2dab624"
+    },
+    {
+      "path": "opening/ordinary-first-port.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0c99fac6bc3934d5ae83bf631f18681904d6c88183926d8a9fc668474278cb15"
+    },
+    {
+      "path": "opening/ordinary-generation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "907d49ccd0a2226a6604c48a4dfd9116559c0c08d2496d9e49dbbd221c5308bc"
+    },
+    {
+      "path": "opening/ordinary-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e08b80178727d04599962d944c790f7c767bd2565b718cb4c99e3fa4dd3e1be5"
+    },
+    {
+      "path": "opening/ordinary-one-letter-accepted.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e8fbf796d1575cba0766322aa42d4ccc85a0bf3b89682d7728ace480eac49c41"
+    },
+    {
+      "path": "opening/ordinary-one-letter.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "64156a33783f45998a73bb199a7d16df01e9ffb122fb69ccde2ec8fd0b91be9b"
+    },
+    {
+      "path": "opening/ordinary-picker.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "da5cd027de919d859a60a85c74d31498c83ac4b9956b3cd2f54bc7ddb89d0982"
+    },
+    {
+      "path": "opening/ordinary-replacement.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "d959b0c92302b081163b01510b8717caab809050cb15b8e2d73af42a79c621b0"
+    },
+    {
+      "path": "opening/ordinary-setup-unspent.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f7071e6a5b414a769a25c1d371a9b1d2ceee50cab3bf33965ffca07fa347b6ec"
+    },
+    {
+      "path": "opening/ordinary-setup.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "2aeec370e95a9e33864df9e2f1efcef8f5cba4afc08a72c516eda1fc5146b33a"
+    },
+    {
+      "path": "opening/ordinary-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c251dbca6a3ec4fac53ea063f5a552e5d9cd231c984d1d146ab20332c06e2b05"
+    },
+    {
+      "path": "setup-results/result-a-back-0.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "09c538a8a4fed6f5af314c48505d5ababd1c76b104edec0f411d7659d09f4422"
+    },
+    {
+      "path": "setup-results/result-a-back-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "09c538a8a4fed6f5af314c48505d5ababd1c76b104edec0f411d7659d09f4422"
+    },
+    {
+      "path": "setup-results/result-a-back-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e9c4c2ab4418c23d96063707abb7f1536023193dbfe4120474671b8c4ba59d74"
+    },
+    {
+      "path": "setup-results/result-a-settled.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "103f5518c729255bc989378f45c6b595f5194443f60dbd2abd6b2bce7ecfa659"
+    },
+    {
+      "path": "setup-results/result-start-back-0.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "09c538a8a4fed6f5af314c48505d5ababd1c76b104edec0f411d7659d09f4422"
+    },
+    {
+      "path": "setup-results/result-start-back-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "acf5dc405ca3646cdd3defe589f2e0d90d0e171144ded78c012d5bc223e10a07"
+    },
+    {
+      "path": "setup-results/result-start-back-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "a2f38d3af76dda50f226ffc7261c5a9d0b2c334e97345f59e1dcbacded9c09ec"
+    },
+    {
+      "path": "setup-results/result-start-settled.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "103f5518c729255bc989378f45c6b595f5194443f60dbd2abd6b2bce7ecfa659"
+    },
+    {
+      "path": "setup-results/setup-level-back-0.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "825c8b4c708eeedf880f026a88c6070917a9c15382ab03f35052af01f6f25d2e"
+    },
+    {
+      "path": "setup-results/setup-level-back-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "825c8b4c708eeedf880f026a88c6070917a9c15382ab03f35052af01f6f25d2e"
+    },
+    {
+      "path": "setup-results/setup-level-back-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "825c8b4c708eeedf880f026a88c6070917a9c15382ab03f35052af01f6f25d2e"
+    },
+    {
+      "path": "setup-results/setup-level-draft.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e562601431385fac758eec084d91da0073f1bbf9a5482ce6b753056c95903274"
+    },
+    {
+      "path": "setup-results/setup-skill-back-0.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "825c8b4c708eeedf880f026a88c6070917a9c15382ab03f35052af01f6f25d2e"
+    },
+    {
+      "path": "setup-results/setup-skill-back-1.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "825c8b4c708eeedf880f026a88c6070917a9c15382ab03f35052af01f6f25d2e"
+    },
+    {
+      "path": "setup-results/setup-skill-back-2.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "825c8b4c708eeedf880f026a88c6070917a9c15382ab03f35052af01f6f25d2e"
+    },
+    {
+      "path": "setup-results/setup-skill-draft.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "c5ecadb0b96bedbf2a36e0a37efa0c22317268d1f0da165d274176c8f3cf3d83"
+    },
+    {
+      "path": "terminal/defeat-discard-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/defeat-discard-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ca0dfc83dab5de3a71525051b73aaa3b1f44bfa84b171aafd2f375f24a313f24"
+    },
+    {
+      "path": "terminal/defeat-discard-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/defeat-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8f25e23110960700fcf67626af7497019b0fbd666c50a19d93dd946a4a92694c"
+    },
+    {
+      "path": "terminal/defeat-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8f25e23110960700fcf67626af7497019b0fbd666c50a19d93dd946a4a92694c"
+    },
+    {
+      "path": "terminal/defeat-retry-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/defeat-retry-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/moon-discard-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/moon-discard-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ca0dfc83dab5de3a71525051b73aaa3b1f44bfa84b171aafd2f375f24a313f24"
+    },
+    {
+      "path": "terminal/moon-discard-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/moon-ng-discard-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/moon-ng-discard-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ca0dfc83dab5de3a71525051b73aaa3b1f44bfa84b171aafd2f375f24a313f24"
+    },
+    {
+      "path": "terminal/moon-ng-discard-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/moon-ng-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6656b9c85d6778939bae676b8a94345616cf068b8ec34d7ff2c3cf78a41b3220"
+    },
+    {
+      "path": "terminal/moon-ng-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "6656b9c85d6778939bae676b8a94345616cf068b8ec34d7ff2c3cf78a41b3220"
+    },
+    {
+      "path": "terminal/moon-ng-retry-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/moon-ng-retry-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/moon-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "01ac779c6d537a4e5a98e434c4d7147d91e1c04ac4e5568f5c8802562c471e6a"
+    },
+    {
+      "path": "terminal/moon-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "01ac779c6d537a4e5a98e434c4d7147d91e1c04ac4e5568f5c8802562c471e6a"
+    },
+    {
+      "path": "terminal/moon-retry-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/moon-retry-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/retirement-discard-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/retirement-discard-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ca0dfc83dab5de3a71525051b73aaa3b1f44bfa84b171aafd2f375f24a313f24"
+    },
+    {
+      "path": "terminal/retirement-discard-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "terminal/retirement-reference-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5bea9f3eed067a39d407df4da6a8b14eb3f4a77adc17f4a0d93d33aa052679ed"
+    },
+    {
+      "path": "terminal/retirement-retry-committed.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "5bea9f3eed067a39d407df4da6a8b14eb3f4a77adc17f4a0d93d33aa052679ed"
+    },
+    {
+      "path": "terminal/retirement-retry-discard-confirmation.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "8022a2c24e28fbe6707c2bfc2141a99c93839d7d0dd3455156fca1d28f8943e1"
+    },
+    {
+      "path": "terminal/retirement-retry-unsaved.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "0b4245d370eaf9a757888131a1c5066883764564a3b93b8c9871034e3f5aa011"
+    },
+    {
+      "path": "title/reduced-motion.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4974d9e558c5438a201c5798b723b09aa722bb62978457076eddcc764ce98a55"
+    },
+    {
+      "path": "title/slot-1-cold-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ecc73c5325503947a8b1628bf24e855fbb602ae30919ab7326038d11ffb88e76"
+    },
+    {
+      "path": "title/slot-1-cold-start.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ecc73c5325503947a8b1628bf24e855fbb602ae30919ab7326038d11ffb88e76"
+    },
+    {
+      "path": "title/slot-1-initial-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "12103ac153e66276a22ee91c52dcdcd5beb86ef22b2507f9eb673c0a43a1af4e"
+    },
+    {
+      "path": "title/slot-1-initial-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1217913414de10edab0bb4bf228e2566a1fb7eff2b9df19fa0a5ca0b7c354b89"
+    },
+    {
+      "path": "title/slot-1-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "12103ac153e66276a22ee91c52dcdcd5beb86ef22b2507f9eb673c0a43a1af4e"
+    },
+    {
+      "path": "title/slot-1-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ddcc99dfb065a95b6fbb27da554c63a78d4365bb116eedaf426b259a601983c5"
+    },
+    {
+      "path": "title/slot-2-cold-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "413f3dd2dfe40db8ab13dc5eea89a46fb95d8e9afe7f9ee8407c2afa4f14c53f"
+    },
+    {
+      "path": "title/slot-2-cold-start.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "413f3dd2dfe40db8ab13dc5eea89a46fb95d8e9afe7f9ee8407c2afa4f14c53f"
+    },
+    {
+      "path": "title/slot-2-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "533a4f348ae2bb619c1511866eb649f0aebb518d5e9ecb648c3f46f621b10ce0"
+    },
+    {
+      "path": "title/slot-2-new-name.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "1167866fcab8ffb892c48cc83bb79a4769b7de7c608e88d3a96ee3779ad09e9a"
+    },
+    {
+      "path": "title/slot-2-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "80aeb93a4da63f305267e761ad1075291272d6532726cd89ac01fed5a0ece9bf"
+    },
+    {
+      "path": "title/slot-3-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "88566444dced48779dca1b44dc7d36d4cbc98089ff10d77459cc1489dfc5ae3c"
+    },
+    {
+      "path": "title/slot-3-new-name.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "939c31a2a3c895653ca2f12bffcfcdf760fb468e424329d42ceca77e130120b0"
+    },
+    {
+      "path": "title/slot-3-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "98cae9c626feca3a562163ad2c72260b1d9da433335a1bb03b60610eddb3f00a"
+    },
+    {
+      "path": "title/slot-4-cold-a.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e2d802548a33b24de6a592eae8fbf86dba2cc00bfb1b88ab119d181ec6218a0b"
+    },
+    {
+      "path": "title/slot-4-cold-start.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "e2d802548a33b24de6a592eae8fbf86dba2cc00bfb1b88ab119d181ec6218a0b"
+    },
+    {
+      "path": "title/slot-4-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "ed058b77d10198516e45b7e74200bfa8d0abb8e45761c772bf01aec92ef30f6d"
+    },
+    {
+      "path": "title/slot-4-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "f1f6c56764b4cec6d65997f85b61bb03f6e7e2d6f90b6f16b440bc055d43a4de"
+    },
+    {
+      "path": "title/unreadable-menu.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "7b77bddd3da7ad57b7850cfe33c9c68b0fb877a0fc8b712c2199709c36540d8c"
+    },
+    {
+      "path": "title/unreadable-title.png",
+      "size": [
+        160,
+        144
+      ],
+      "sha256": "4edef54ad8f5df0ad237c391570451e6b04c7de071fc7e09b58470b3c0694266"
+    }
+  ]
+}

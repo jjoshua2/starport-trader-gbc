@@ -1,0 +1,242 @@
+{
+  "rom_sha256": "64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40",
+  "timing": {
+    "0": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "1": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "2": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "3": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "4": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "5": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "6": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    },
+    "7": {
+      "cursor_frames": 2,
+      "report_return_frames": 3,
+      "cold_resume_frames": 10
+    }
+  },
+  "art": "exact native tile/attribute checks",
+  "damage": "critical fire and actual repair",
+  "saved_state": "read-only browsing unchanged",
+  "government_samples": [
+    {
+      "tech": 0,
+      "government": "Anarchy",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 0,
+      "government": "Feudal State",
+      "motif": 2,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 0,
+      "government": "Dictatorship",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 1,
+      "government": "Communist State",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 1,
+      "government": "Monarchy",
+      "motif": 2,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 1,
+      "government": "Dictatorship",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 2,
+      "government": "Confederacy",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 2,
+      "government": "Theocracy",
+      "motif": 2,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 2,
+      "government": "Military State",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 3,
+      "government": "Democracy",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 3,
+      "government": "Feudal State",
+      "motif": 2,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 3,
+      "government": "Dictatorship",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 4,
+      "government": "Socialist State",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 4,
+      "government": "Capitalist State",
+      "motif": 1,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 4,
+      "government": "Monarchy",
+      "motif": 2,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 4,
+      "government": "Fascist State",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 4,
+      "government": "Technocracy",
+      "motif": 4,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 5,
+      "government": "Anarchy",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 5,
+      "government": "Corporate State",
+      "motif": 1,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 5,
+      "government": "Monarchy",
+      "motif": 2,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 5,
+      "government": "Dictatorship",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 5,
+      "government": "Technocracy",
+      "motif": 4,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 6,
+      "government": "Confederacy",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 6,
+      "government": "Capitalist State",
+      "motif": 1,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 6,
+      "government": "Dictatorship",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 6,
+      "government": "Cybernetic State",
+      "motif": 4,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 7,
+      "government": "Democracy",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 7,
+      "government": "Capitalist State",
+      "motif": 1,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 7,
+      "government": "Dictatorship",
+      "motif": 3,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 7,
+      "government": "Cybernetic State",
+      "motif": 4,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 0,
+      "government": "Pacifist State",
+      "motif": 0,
+      "report_return_frames": 3
+    },
+    {
+      "tech": 0,
+      "government": "State of Satori",
+      "motif": 0,
+      "report_return_frames": 3
+    }
+  ]
+}

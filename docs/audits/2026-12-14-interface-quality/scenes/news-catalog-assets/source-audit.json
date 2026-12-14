@@ -1,0 +1,11 @@
+{
+  "catalog_assets": 316,
+  "headline_template_ids": 158,
+  "source_asset_decode_only": true,
+  "canned_headlines": 68,
+  "max_canned_wrapped_rows": 4,
+  "canned_over_5_rows": [],
+  "mastheads": 51,
+  "max_masthead_rows_for_10_cell_world": 2,
+  "masthead_over_2_rows": []
+}

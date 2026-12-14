@@ -1,0 +1,54 @@
+[
+  {
+    "board": "classic",
+    "outcome_row_attributes": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "outcome": "1. SHIP LOST"
+  },
+  {
+    "board": "ng",
+    "outcome_row_attributes": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "outcome": "1. SHIP LOST"
+  }
+]

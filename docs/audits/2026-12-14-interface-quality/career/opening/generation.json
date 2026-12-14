@@ -1,0 +1,12 @@
+[
+  {
+    "profile": "ordinary",
+    "accept_to_generation_frames": 7,
+    "accept_to_port_frames": 72
+  },
+  {
+    "profile": "integrated",
+    "accept_to_generation_frames": 7,
+    "accept_to_port_frames": 75
+  }
+]

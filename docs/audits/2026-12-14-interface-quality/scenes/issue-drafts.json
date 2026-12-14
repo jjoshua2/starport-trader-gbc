@@ -1,0 +1,161 @@
+[
+  {
+    "id": "SCENE-01",
+    "priority": "P2",
+    "classification": "Confirmed rendering defect",
+    "title": "Keep cinematic tile maps and VRAM-bank attributes paired during manual combat and scene handoffs",
+    "summary": "A manual Attack shows ASCII glyphs in place of the space mural, clears the scene, and reconstructs it before impact feedback. The problem also appears on the actual wreck/recovery paths and an arrival-to-contact handoff.",
+    "reproduction": [
+      "Ordinary production ROM: generate --continuous-style-morgan with career-replay-planner, Continue, then press A once on hostile Attack. Native frames 002-006 show incorrect glyphs and repaint before the stable round-1 scene.",
+      "Integrated production ROM: generate --enc-guidance-pirate-hostile-armed with achievement-quest-planner, Continue, press A once. Frames 002,004,005 retain all 60 sampled old art tile IDs from rows 5-7 while their attributes select BG0 instead of BG1.",
+      "Integrated --bounty-paid-wreck: Continue and A executes a real kill; frames 003,005,006 reproduce the same 60-cell mismatch. The ordinary --continuous-wreck, --continuous-audio-rescue and --arrival-vista-74 paths provide additional native examples."
+    ],
+    "source_urls": [
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/cinematic.c#L153-L166",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/main_render.c#L195-L202",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/main_render.c#L257-L260",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/main.c#L1512-L1523"
+    ],
+    "source_reason": "st_main_draw calls st_cinematic_clear before the replacement publication. The clear selects BG0 for every existing mural cell while the BG1 art tile IDs remain visible. Subsequent full clears and scene uploads span rendered frames. This is distinct from the in-place automatic-round reveal, which calls st_cinematic_round without reloading the backdrop.",
+    "evidence": [
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/motion/manual-attack/contact-sheet.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/motion/manual-attack/frame-002.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/motion/manual-attack/sequence.gif",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/motion/manual-wreck/contact-sheet.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/motion/escape-pod-recovery/frame-006.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/motion/arrival-advanced/handoff-contact-sheet.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/transitions/integrated/manual-attack/contact-sheet.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/transitions/integrated/manual-attack/frames.json",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/transitions/integrated/manual-wreck/contact-sheet.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/transitions/integrated/manifest.json",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/animation-index.json"
+    ],
+    "acceptance": [
+      "No visible old/new art tile IDs rendered through the console glyph bank during the confirmed manual Attack, wreck, rescue, and arrival-to-contact transitions. Keep every published row paired with the correct tile patterns and attributes.",
+      "A routine nonterminal manual round retains the established scene while updating revealed hull/shield/status/action data and effects; it should not flash a blank reconstructed page each round.",
+      "Preserve actual damage/weapon/shield/wreck timing, 14/30/45-frame automatic cadence, immediate stop/cancel behavior, manual one-round semantics and reduced-motion alternatives. Do not reveal a private prepared outcome early.",
+      "Use consecutive native frame captures on ordinary and integrated builds, including both integrated clock policies for the fix. Compare actual game/RNG/SRAM and neighboring careers; no new writes or gameplay changes."
+    ],
+    "scope_note": "Scope to the reproduced transitions. Automatic mode entry/exit is a layout change and should be reviewed with the fix, but the evidence does not assert that every game transition is defective. Root sampled title separately and is not treating it as another issue.",
+    "body": "## Observed problem\n\nA manual Attack shows ASCII glyphs in place of the space mural, clears the scene, and reconstructs it before impact feedback. The problem also appears on the actual wreck/recovery paths and an arrival-to-contact handoff.\n\n## Reproduction\n\n1. Ordinary production ROM: generate --continuous-style-morgan with career-replay-planner, Continue, then press A once on hostile Attack. Native frames 002-006 show incorrect glyphs and repaint before the stable round-1 scene.\n2. Integrated production ROM: generate --enc-guidance-pirate-hostile-armed with achievement-quest-planner, Continue, press A once. Frames 002,004,005 retain all 60 sampled old art tile IDs from rows 5-7 while their attributes select BG0 instead of BG1.\n3. Integrated --bounty-paid-wreck: Continue and A executes a real kill; frames 003,005,006 reproduce the same 60-cell mismatch. The ordinary --continuous-wreck, --continuous-audio-rescue and --arrival-vista-74 paths provide additional native examples.\n\n## Source evidence\n\nst_main_draw calls st_cinematic_clear before the replacement publication. The clear selects BG0 for every existing mural cell while the BG1 art tile IDs remain visible. Subsequent full clears and scene uploads span rendered frames. This is distinct from the in-place automatic-round reveal, which calls st_cinematic_round without reloading the backdrop.\n\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/cinematic.c#L153-L166\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/main_render.c#L195-L202\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/main_render.c#L257-L260\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/main.c#L1512-L1523\n\n## Acceptance\n\n- [ ] No visible old/new art tile IDs rendered through the console glyph bank during the confirmed manual Attack, wreck, rescue, and arrival-to-contact transitions. Keep every published row paired with the correct tile patterns and attributes.\n- [ ] A routine nonterminal manual round retains the established scene while updating revealed hull/shield/status/action data and effects; it should not flash a blank reconstructed page each round.\n- [ ] Preserve actual damage/weapon/shield/wreck timing, 14/30/45-frame automatic cadence, immediate stop/cancel behavior, manual one-round semantics and reduced-motion alternatives. Do not reveal a private prepared outcome early.\n- [ ] Use consecutive native frame captures on ordinary and integrated builds, including both integrated clock policies for the fix. Compare actual game/RNG/SRAM and neighboring careers; no new writes or gameplay changes.\n\nScope to the reproduced transitions. Automatic mode entry/exit is a layout change and should be reviewed with the fix, but the evidence does not assert that every game transition is defective. Root sampled title separately and is not treating it as another issue.\n\n## Capture provenance\n\nCurrent main `0cf671be0039e02a9bec41dffc7ac3752ef7e2e0`; ordinary ROM SHA-256 `64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40`. Native captures and their exact local paths are listed in the audit issue JSON for publication. These are fresh controller-driven captures; source-asset decodes are identified separately."
+  },
+  {
+    "id": "SCENE-02",
+    "priority": "P2",
+    "classification": "Confirmed availability/message inconsistency",
+    "title": "Show actual blockers and suppress Accept for the eight remaining unavailable campaign offers",
+    "summary": "Eight current offers display A Accept even when the actual transaction cannot succeed. Entry omits the specific current blocker; after A gives the refusal, Accept remains visible beside it. The four offers fixed in #486 are separate and remain completed work.",
+    "reproduction": [
+      "Use any of the eight fixtures in blocked-offers/manifest.json, Continue, Select for Port Report, A for the local event. The entry shows A Accept without the current blocker.",
+      "Press A: the actual refusal appears, but A Accept remains. Press A again and then B: the refusal repeats and all four SRAM banks remain unchanged. These are controller-driven production-codec fixtures, not WRAM injections."
+    ],
+    "affected": [
+      {
+        "offer": "Moon sale",
+        "fixture": "--campaign-moon-poor",
+        "blocker": "Not enough credits",
+        "rule": "500000 spendable credits"
+      },
+      {
+        "offer": "Skill increase",
+        "fixture": "--campaign-skill-poor",
+        "blocker": "Not enough credits",
+        "rule": "3000 spendable credits"
+      },
+      {
+        "offer": "Erase record",
+        "fixture": "--campaign-record-poor",
+        "blocker": "Not enough credits",
+        "rule": "5000 spendable credits"
+      },
+      {
+        "offer": "Sealed cargo",
+        "fixture": "--campaign-sealed-cargo-poor",
+        "blocker": "Not enough credits",
+        "rule": "1000 spendable credits"
+      },
+      {
+        "offer": "Merchant Prince / tribbles",
+        "fixture": "--campaign-tribbles-poor",
+        "blocker": "Not enough credits",
+        "rule": "1000 spendable credits"
+      },
+      {
+        "offer": "Morgan's reactor pickup",
+        "fixture": "--campaign-reactor-no-space",
+        "blocker": "Not enough free bays",
+        "rule": "15 free cargo bays"
+      },
+      {
+        "offer": "Fuel compactor",
+        "fixture": "--campaign-compactor-no-slot",
+        "blocker": "No free gadget slot",
+        "rule": "Free gadget slot"
+      },
+      {
+        "offer": "Lightning shield",
+        "fixture": "--campaign-lightning-shield-no-slot",
+        "blocker": "No free shield slot",
+        "rule": "Free shield slot"
+      }
+    ],
+    "source_urls": [
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign_ui.c#L84-L120",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign_ui.c#L144-L151",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign.c#L384-L435",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/cargo_quests.c#L141-L165",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/boss_quests.c#L171-L174"
+    ],
+    "source_reason": "The displayed available flag asks only the existing passenger/medicine helper plus Morgan laser slot helper. The eight other resource checks still live only in the accepting transaction paths, so the renderer retains the precomposed or fallback Accept action.",
+    "evidence": [
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/sheets/blocked-offers-01.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/sheets/blocked-offers-02.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/blocked-offers/manifest.json",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/blocked-offers/compactor-no-slot-entry.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/blocked-offers/compactor-no-slot-refused.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/blocked-offers/moon-poor-entry.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/blocked-offers/moon-poor-refused.png"
+    ],
+    "acceptance": [
+      "Use shared read-only eligibility from the real transaction rules for the eight remaining cases, including spendable cash/reserved operating fees, exact free-bay capacity and actual slot limits.",
+      "On entry show the current reason and omit A Accept when blocked, in both production precomposed art and fallback rendering. B Back remains present; an actual A press still explains its refusal without changing game/RNG/SRAM.",
+      "Keep eligible offers, exact prices/rewards, slot selection, cargo, crew, quest progression, Moon purchase/claim flow and existing save behavior unchanged. No extra confirmation or new page.",
+      "Retain #486 coverage for medicine, Jarek, Wild and Morgan laser. Add focused eligible/blocked/resolved-blocker native checks for the eight added predicates, backed by actual accepted transaction oracles."
+    ],
+    "scope_note": "This extends the completed #486 behavior to distinct remaining offers; it does not reopen the four fixed predicates or change whether the underlying game transaction is permitted.",
+    "body": "## Observed problem\n\nEight current offers display A Accept even when the actual transaction cannot succeed. Entry omits the specific current blocker; after A gives the refusal, Accept remains visible beside it. The four offers fixed in #486 are separate and remain completed work.\n\n## Reproduction\n\n1. Use any of the eight fixtures in blocked-offers/manifest.json, Continue, Select for Port Report, A for the local event. The entry shows A Accept without the current blocker.\n2. Press A: the actual refusal appears, but A Accept remains. Press A again and then B: the refusal repeats and all four SRAM banks remain unchanged. These are controller-driven production-codec fixtures, not WRAM injections.\n\n| Offer | Fixture | Current blocker |\n|---|---|---|\n| Moon sale | `--campaign-moon-poor` | Not enough credits |\n| Skill increase | `--campaign-skill-poor` | Not enough credits |\n| Erase record | `--campaign-record-poor` | Not enough credits |\n| Sealed cargo | `--campaign-sealed-cargo-poor` | Not enough credits |\n| Merchant Prince / tribbles | `--campaign-tribbles-poor` | Not enough credits |\n| Morgan's reactor pickup | `--campaign-reactor-no-space` | Not enough free bays |\n| Fuel compactor | `--campaign-compactor-no-slot` | No free gadget slot |\n| Lightning shield | `--campaign-lightning-shield-no-slot` | No free shield slot |\n\n## Source evidence\n\nThe displayed available flag asks only the existing passenger/medicine helper plus Morgan laser slot helper. The eight other resource checks still live only in the accepting transaction paths, so the renderer retains the precomposed or fallback Accept action.\n\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign_ui.c#L84-L120\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign_ui.c#L144-L151\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign.c#L384-L435\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/cargo_quests.c#L141-L165\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/boss_quests.c#L171-L174\n\n## Acceptance\n\n- [ ] Use shared read-only eligibility from the real transaction rules for the eight remaining cases, including spendable cash/reserved operating fees, exact free-bay capacity and actual slot limits.\n- [ ] On entry show the current reason and omit A Accept when blocked, in both production precomposed art and fallback rendering. B Back remains present; an actual A press still explains its refusal without changing game/RNG/SRAM.\n- [ ] Keep eligible offers, exact prices/rewards, slot selection, cargo, crew, quest progression, Moon purchase/claim flow and existing save behavior unchanged. No extra confirmation or new page.\n- [ ] Retain #486 coverage for medicine, Jarek, Wild and Morgan laser. Add focused eligible/blocked/resolved-blocker native checks for the eight added predicates, backed by actual accepted transaction oracles.\n\nThis extends the completed #486 behavior to distinct remaining offers; it does not reopen the four fixed predicates or change whether the underlying game transaction is permitted.\n\n## Capture provenance\n\nCurrent main `0cf671be0039e02a9bec41dffc7ac3752ef7e2e0`; ordinary ROM SHA-256 `64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40`. Native captures and their exact local paths are listed in the audit issue JSON for publication. These are fresh controller-driven captures; source-asset decodes are identified separately."
+  },
+  {
+    "id": "SCENE-03",
+    "priority": "P3",
+    "classification": "Confirmed visual consistency/polish opportunity",
+    "title": "Bring the Moon-sale offer into the current planetary story composition",
+    "summary": "The Moon-sale offer is the remaining older composition among the current story scenes. It keeps a generic SPECIAL EVENT heading plus a separate world row, a shorter eight-row scene, and open lower space. The same original Moon artwork is presented more fully on the Moon-claim scene; Jarek and Experiment show the established family framing and hierarchy.",
+    "reproduction": [
+      "Generate --campaign-moon, Continue, Select for Port Report, A for Moon for Sale. Compare the native offer with --campaign-moon-claim and the current Jarek/Experiment offers.",
+      "Also review --campaign-moon-poor so the warning and 500000-credit quote remain readable in the revised layout."
+    ],
+    "source_urls": [
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign_ui.c#L124-L151",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/event_art.c#L65-L71",
+      "https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/moon_offer_art.c#L47-L64"
+    ],
+    "source_reason": "Moon sale still takes the dedicated prototype branch and fallback text layout, while the later production catalog owns the world rail, larger scene composition, narrative/title placement, and lower border.",
+    "evidence": [
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/sheets/story-composition-01.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/quests/moon/offer.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/quests/moon/refusal.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/quests/catalog/moon-claim.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/quests/jarek/offer.png",
+      "/workspace/scratch/a1f8739fcd72/starport-screen-inventory/build/quality-scenes/quests/experiment/offer.png"
+    ],
+    "acceptance": [
+      "Review a native composition that uses the current story family hierarchy: one clear world identity, original Moon landscape with purposeful foreground/depth, medium scene heading, thin narrative, and a readable consistent lower edge/controls.",
+      "Retain the complete existing description, exact 500000-credit quote, current refusal reason, A Accept/B Back behavior and original Moon art identity. Coordinate the blocker behavior with SCENE-02.",
+      "Keep the same screen and purchase/ending semantics; no new mechanics, page, compulsory delay or decorative animation added solely for uniformity.",
+      "Verify eligible/refused/cancel/accepted native states in both shipping profiles, preserving the existing 12-frame publication gate, SRAM behavior and disjoint tile/palette ownership."
+    ],
+    "scope_note": "This is a presentation upgrade, not a claim that the current Moon transaction or text is functionally broken.",
+    "body": "## Observed problem\n\nThe Moon-sale offer is the remaining older composition among the current story scenes. It keeps a generic SPECIAL EVENT heading plus a separate world row, a shorter eight-row scene, and open lower space. The same original Moon artwork is presented more fully on the Moon-claim scene; Jarek and Experiment show the established family framing and hierarchy.\n\n## Reproduction\n\n1. Generate --campaign-moon, Continue, Select for Port Report, A for Moon for Sale. Compare the native offer with --campaign-moon-claim and the current Jarek/Experiment offers.\n2. Also review --campaign-moon-poor so the warning and 500000-credit quote remain readable in the revised layout.\n\n## Source evidence\n\nMoon sale still takes the dedicated prototype branch and fallback text layout, while the later production catalog owns the world rail, larger scene composition, narrative/title placement, and lower border.\n\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/campaign_ui.c#L124-L151\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/event_art.c#L65-L71\n- https://github.com/jjoshua2/starport-trader-gbc/blob/0cf671be0039e02a9bec41dffc7ac3752ef7e2e0/src/moon_offer_art.c#L47-L64\n\n## Acceptance\n\n- [ ] Review a native composition that uses the current story family hierarchy: one clear world identity, original Moon landscape with purposeful foreground/depth, medium scene heading, thin narrative, and a readable consistent lower edge/controls.\n- [ ] Retain the complete existing description, exact 500000-credit quote, current refusal reason, A Accept/B Back behavior and original Moon art identity. Coordinate the blocker behavior with SCENE-02.\n- [ ] Keep the same screen and purchase/ending semantics; no new mechanics, page, compulsory delay or decorative animation added solely for uniformity.\n- [ ] Verify eligible/refused/cancel/accepted native states in both shipping profiles, preserving the existing 12-frame publication gate, SRAM behavior and disjoint tile/palette ownership.\n\nThis is a presentation upgrade, not a claim that the current Moon transaction or text is functionally broken.\n\n## Capture provenance\n\nCurrent main `0cf671be0039e02a9bec41dffc7ac3752ef7e2e0`; ordinary ROM SHA-256 `64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40`. Native captures and their exact local paths are listed in the audit issue JSON for publication. These are fresh controller-driven captures; source-asset decodes are identified separately."
+  }
+]

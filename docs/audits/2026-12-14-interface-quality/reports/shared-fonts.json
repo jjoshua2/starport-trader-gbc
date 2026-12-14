@@ -1,0 +1,1862 @@
+{
+  "audited_main": "0cf671be0039e02a9bec41dffc7ac3752ef7e2e0",
+  "production_src_tree": "d7841700e6f849b9621057c34027fbac819bcdb0",
+  "rom_sha256": "64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40",
+  "clock": "shipping double-speed",
+  "captures": [
+    {
+      "name": "splash",
+      "canonical_body_font": true,
+      "check_font": false,
+      "text_rows": [
+        "!!!!!!SLOT 1!!!!!\"!",
+        "!!#$%&'()*+(),&-&.!!",
+        "!/01234567893:;<=>!!",
+        "!!?@ABCDEFG!HIJKL!!!",
+        "!!!!MNOPQRSTOUOP!!V!",
+        "!!!!WXYZ[\\]^_`YZ!!!!",
+        "!!ab!!!!!c!!!\u00e9\u00ea\u00ebd!e!",
+        "!!!f!!!g!!!!\u00ec\u00ed\u00eehijkl",
+        "!!!!!!!!g!am\u00ef\u00f0hnnopq",
+        "!e!!!!!!!rs!tuvwxy!!",
+        "!!!!!!!!!z{|}~\u007f\u0080\u0081!!!",
+        "V\u0082\u0083\u0084\u0085\u0086!\u0087\u0088!a\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091",
+        "\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f\u00a0\u00a0\u00a1\u00a2n\u00a3",
+        "\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u00b4\u00b5\u00b6",
+        "\u00b7\u00b8\u00b9\u00ba\u00bb\u00bc\u00bdn\u00be\u00bf\u00c0\u00c1\u00ae\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8",
+        "\u00c9\u00c9\u00c9\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d0\u00cf\u00ce\u00cd\u00ccn\u00ccn\u00cc",
+        "!!!\u00d4\u00d5\u00d6\u00d2\u00d5\u00e0!\u00d2\u00d3\u00d4\u00e1\u00e2\u00d3!!!!",
+        "!!!!\u00d7\u00d8\u00d9\u00d8\u00da\u00db\u00dc!\u00dd\u00d8\u00de\u00df!!!!"
+      ],
+      "recognized_glyph_cells": 0,
+      "minimum_contrast": null,
+      "lowest_cells": []
+    },
+    {
+      "name": "career-menu",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "",
+        "CAREER MENU",
+        "COMMANDER",
+        "Active slot: 1",
+        "",
+        "START: NEW GAME",
+        "",
+        "A: CONTINUE",
+        "SELECT: COMMANDER",
+        "UP: CAREER SLOTS",
+        "DOWN: RANKINGS",
+        "RIGHT: HOW TO PLAY",
+        "B: SOUND ON",
+        "*+,**-./01234567*8*9",
+        ":;<=>?@ABCDEFGHIJKLM",
+        "NOPQRSTUVWXYZ[\\]^_`a",
+        "bcdefghijklmnopqrstu",
+        "LEFT: TITLE"
+      ],
+      "recognized_glyph_cells": 127,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 4,
+          "y": 1,
+          "char": "C",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 1,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 1,
+          "char": "R",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 7,
+          "y": 1,
+          "char": "E",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 8,
+          "y": 1,
+          "char": "E",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "controls",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "FLIGHT CONTROLS",
+        "!  \"#  $%  &'  ()",
+        "D-pad   Move / Edit",
+        "A       Open / Act",
+        "B       Back/Cancel",
+        "Start   Port save",
+        "Select  See screen",
+        "Port Left: Market",
+        "Port Right: Galaxy",
+        "Port B: Navigator",
+        "Port Select: Report",
+        "Right: Lessons",
+        "Start: Credits",
+        "Reduced motion: OFF",
+        "Select: Music ON",
+        "A: Toggle motion",
+        "Down: Practice",
+        "A: Toggle B: Back"
+      ],
+      "recognized_glyph_cells": 232,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 2,
+          "y": 0,
+          "char": "F",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "L",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "I",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "char": "G",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "char": "H",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "port",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "Baratas    Day 0",
+        "Baratas",
+        "FUEL\u00f4\u00f4\u00f4\u00f4\u00f4 HULL\u00f4\u00f4\u00f4\u00f4\u00f4",
+        "Credits: 1000",
+        "Day 0",
+        "Gnat 0/15 bays",
+        "",
+        "> MARKET",
+        "B:LOCAL MAP",
+        "NAVIGATOR",
+        "",
+        "SHIPYARD",
+        "SERVICE",
+        "BANK",
+        "",
+        "CAREER",
+        "HOLD START:TITLE",
+        "SELECT: PORT INFO"
+      ],
+      "recognized_glyph_cells": 47,
+      "minimum_contrast": 13.727,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 0,
+          "char": "B",
+          "contrast": 13.727,
+          "fg": [
+            224,
+            240,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "char": "a",
+          "contrast": 13.727,
+          "fg": [
+            224,
+            240,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "r",
+          "contrast": 13.727,
+          "fg": [
+            224,
+            240,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "a",
+          "contrast": 13.727,
+          "fg": [
+            224,
+            240,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "t",
+          "contrast": 13.727,
+          "fg": [
+            224,
+            240,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "market",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "MARKET  HOLD 0/15",
+        "Baratas",
+        "BUY  Cr:1000",
+        "GOODS  PRICE STOCK",
+        ">\u0102Water      49   10",
+        "\u0103Furs      309   19",
+        "\u0104Food      131    6",
+        "\u0105Ore       481   26",
+        "\u0106Games     176   36",
+        "\u0107Blasters  687   35",
+        "\u0108Medicine  506   26",
+        "\u0109Machines  685   34",
+        "\u010aCrystals 2575   26",
+        "\u010bRobots   3879   26",
+        "Water",
+        "LEFT/RIGHT Buy/Sell",
+        "A: Quantity",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 193,
+      "minimum_contrast": 5.838,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 0,
+          "char": "M",
+          "contrast": 5.838,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            40,
+            88,
+            152
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "char": "A",
+          "contrast": 5.838,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            40,
+            88,
+            152
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "R",
+          "contrast": 5.838,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            40,
+            88,
+            152
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "K",
+          "contrast": 5.838,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            40,
+            88,
+            152
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "E",
+          "contrast": 5.838,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            40,
+            88,
+            152
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "market-sell",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "MARKET  HOLD 0/15",
+        "Baratas",
+        "SELL  Cr:1000",
+        "GOODS  PRICE OWNED",
+        ">\u0102Water      46    0",
+        "\u0103Furs      287    0",
+        "\u0104Food      122    0",
+        "\u0105Ore       446    0",
+        "\u0106Games     163    0",
+        "\u0107Blasters  637    0",
+        "\u0108Medicine  469    0",
+        "\u0109Machines  635    0",
+        "\u010aCrystals 2385    0",
+        "\u010bRobots   3592    0",
+        "Water",
+        "SEL:Dump Hold:Profit",
+        "None aboard",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 186,
+      "minimum_contrast": 5.331,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 0,
+          "char": "M",
+          "contrast": 5.331,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            24,
+            104,
+            104
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "char": "A",
+          "contrast": 5.331,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            24,
+            104,
+            104
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "R",
+          "contrast": 5.331,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            24,
+            104,
+            104
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "K",
+          "contrast": 5.331,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            24,
+            104,
+            104
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "E",
+          "contrast": 5.331,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            24,
+            104,
+            104
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "galaxy",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8",
+        "Baratas",
+        "GALAXY MAP SEL: View",
+        "\u00f3Here \u00f1Range \u00f2Target",
+        "\u00fd\u0082\u0082\u0082\u00f1\u0082\u0082\u0082\u0082\u009d\u009e\u009d\u009d\u0082\u0082\u0082\u0082\u0081\u0082\u00fe",
+        "\u00fd\u0082\u0081\u00f1\u0081\u0100\u00f1\u009e\u009e\u008d\u008e\u008d\u0097\u0098\u009d\u0082\u0082\u0082\u0082\u00fe",
+        "\u00fd\u0082\u0082\u0082\u009e\u009d\u009d\u009d\u009d\u009e\u009e\u009e\u008e\u0092\u0098\u009e\u0082\u0082\u0082\u00fe",
+        "\u00fd\u0082\u0081\u009e\u009d\u0081\u009e\u008c\u0086\u0093\u0093\u0097\u0098\u0092\u0087\u009d\u0082\u0081\u009d\u00fe",
+        "\u00fd\u0082\u009e\u0082\u0082\u009d\u0092\u0087\u0096\u008f\u0083\u0092\u0091\u0087\u009e\u0082\u0081\u009e\u0081\u00fe",
+        "\u00fd\u009d\u0081\u0082\u009e\u0091\u0088\u008e\u008e\u008a\u0089\u009c\u0099\u009d\u0082\u009d\u009e\u0081\u0082\u00fe",
+        "\u00fd\u0081\u0081\u0082\u009e\u008d\u0087\u009e\u009d\u009e\u009e\u009e\u009d\u009d\u009d\u009d\u0082\u0082\u0082\u00fe",
+        "\u00fd\u0082\u0082\u0082\u0082\u008d\u008e\u0097\u0097\u0098\u0098\u009e\u009e\u009e\u0082\u0082\u0082\u0081\u0082\u00fe",
+        "\u00fd\u0081\u0081\u0081\u0082\u0082\u0081\u009e\u009d\u009e\u0082\u0082\u0081\u0082\u0082\u0081\u0082\u0081\u0082\u00fe",
+        "Routes:4  F:14/14",
+        "Courteney",
+        "Fuel:9  Left:5",
+        "Up/Dn: Next planet",
+        "A: Route B: Back"
+      ],
+      "recognized_glyph_cells": 100,
+      "minimum_contrast": 9.952,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 13,
+          "char": "R",
+          "contrast": 9.952,
+          "fg": [
+            168,
+            208,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 13,
+          "char": "o",
+          "contrast": 9.952,
+          "fg": [
+            168,
+            208,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 13,
+          "char": "u",
+          "contrast": 9.952,
+          "fg": [
+            168,
+            208,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 13,
+          "char": "t",
+          "contrast": 9.952,
+          "fg": [
+            168,
+            208,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 13,
+          "char": "e",
+          "contrast": 9.952,
+          "fg": [
+            168,
+            208,
+            248
+          ],
+          "bg": [
+            8,
+            32,
+            72
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "shipyard",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "",
+        "Baratas",
+        "Gnat SHIPYARD",
+        "Credits: 1000",
+        "Cargo 0/15",
+        "Fuel  14/14",
+        "Hull 100/100",
+        "",
+        ">FILL FUEL",
+        "REPAIR HULL",
+        "BUY SHIP",
+        "BUY EQUIPMENT",
+        "SELL EQUIPMENT",
+        "",
+        "Tank full",
+        "",
+        "R: SERVICE SEL: GEAR",
+        "A: Select B: Back"
+      ],
+      "recognized_glyph_cells": 10,
+      "minimum_contrast": 13.603,
+      "lowest_cells": [
+        {
+          "x": 2,
+          "y": 17,
+          "char": "S",
+          "contrast": 13.603,
+          "fg": [
+            248,
+            240,
+            200
+          ],
+          "bg": [
+            16,
+            32,
+            80
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 17,
+          "char": "e",
+          "contrast": 13.603,
+          "fg": [
+            248,
+            240,
+            200
+          ],
+          "bg": [
+            16,
+            32,
+            80
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 17,
+          "char": "l",
+          "contrast": 13.603,
+          "fg": [
+            248,
+            240,
+            200
+          ],
+          "bg": [
+            16,
+            32,
+            80
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 17,
+          "char": "e",
+          "contrast": 13.603,
+          "fg": [
+            248,
+            240,
+            200
+          ],
+          "bg": [
+            16,
+            32,
+            80
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 17,
+          "char": "c",
+          "contrast": 13.603,
+          "fg": [
+            248,
+            240,
+            200
+          ],
+          "bg": [
+            16,
+            32,
+            80
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "service",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "MAINTENANCE BAY",
+        "Baratas",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "SERVICE SHIP",
+        "Credits: 1000",
+        "Fuel: 14/14",
+        "Hull: 100/100",
+        "F\u00f4\u00f4\u00f4\u00f4\u00f4 H\u00f4\u00f4\u00f4\u00f4\u00f4",
+        "REFUEL",
+        "REPAIR HULL",
+        "> FUEL + REPAIR",
+        "",
+        "Fuel +0: 0 cr",
+        "Hull +0: 0 cr",
+        "Total: 0 cr",
+        "Fuel, then repairs",
+        "Ship fully serviced",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 162,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 2,
+          "y": 0,
+          "char": "M",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "I",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "char": "N",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "char": "T",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "bank",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "Baratas Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:      1000",
+        "Debt:            0",
+        "Loan:         1000",
+        "Debt: 10% / warp",
+        "",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        ""
+      ],
+      "recognized_glyph_cells": 106,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 0,
+          "char": "B",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "char": "a",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "r",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "a",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "t",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "career",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "!\"#$%&'()",
+        "*+,-./0123",
+        "456789:;<=",
+        "COMMANDER CAREER",
+        "COMMANDER",
+        "Day 0 NORMAL",
+        "At: Baratas",
+        "Credits: 1000",
+        "Debt: 0",
+        "Worth: 10000",
+        "Police: 0",
+        "Reputation: 0",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "",
+        "Right:  Stats",
+        "Select: Quest log",
+        "",
+        "A: Retire B: Back"
+      ],
+      "recognized_glyph_cells": 129,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 2,
+          "y": 3,
+          "char": "C",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 3,
+          "char": "O",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "char": "M",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "char": "M",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "stats",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "!\"#$%&'()",
+        "*+,-./0123",
+        "456789:;<=",
+        "COMMANDER STATS",
+        "COMMANDER",
+        "At: Baratas",
+        "SKILL     BASE/SHIP",
+        "PILOT     5 / 5",
+        "FIGHTER   5 / 5",
+        "TRADER    5 / 5",
+        "ENGINEER  5 / 5",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "Kills: 0",
+        "Record: Clean",
+        "Rep: Harmless",
+        "",
+        "Right: Lifetime",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 134,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 2,
+          "y": 3,
+          "char": "C",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 3,
+          "char": "O",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 3,
+          "char": "M",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 3,
+          "char": "M",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 3,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "lifetime",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "LIFETIME     SLOT 1",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "Voyages:          0",
+        "Ships bought:     0",
+        "Profit:           0",
+        "Sales less cost (cr)",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "MOON VICTORIES",
+        "Beginner          0",
+        "Easy              0",
+        "Normal            0",
+        "Hard              0",
+        "Impossible        0",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "All wins:         0",
+        "Careers:          0",
+        "",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 132,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 0,
+          "char": "L",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "char": "I",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "F",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "E",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "T",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "port-report",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "PORT REPORT",
+        "Baratas",
+        "Dictatorship",
+        "L: Crew  Up: Options",
+        "WORLD DATA",
+        "Size:Medium Stock:10",
+        "Tech 7: Hi-tech",
+        "POLICE PIRATES",
+        "Market: Steady",
+        "R: Nothing special",
+        "",
+        "",
+        "Police 4: Moderate",
+        "Pirates 5: Many",
+        "OK: Blasters",
+        "OK: Alien Crystals",
+        "R: Quests  SEL: News",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 187,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 0,
+          "y": 0,
+          "char": "P",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "char": "O",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "R",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "T",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "char": "R",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "flight-options",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "CAPTAIN SETTINGS",
+        "Baratas",
+        "Saved per career",
+        "FLIGHT OPTIONS",
+        ">Auto fuel       OFF",
+        "Auto repair     OFF",
+        "Ignore police   ON",
+        "Ignore pirates  OFF",
+        "Ignore traders  OFF",
+        "Skip orbit tradeOFF",
+        "Reserve fees    OFF",
+        "Buy news        OFF",
+        "Price differenceOFF",
+        "Loan reminder   ON",
+        "Auto combat     OFF",
+        "Leave bays empty 0",
+        "Refuel if affordable",
+        "A: Toggle B: Back"
+      ],
+      "recognized_glyph_cells": 218,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 2,
+          "y": 0,
+          "char": "C",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "P",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "char": "T",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "quest-log",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "QUEST LOG",
+        "Baratas Nav:All",
+        "*: Direct map route",
+        "",
+        "No open quests",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Page 1/1  0 quests",
+        "U/D Move SEL: Track",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 28,
+      "minimum_contrast": 6.101,
+      "lowest_cells": [
+        {
+          "x": 5,
+          "y": 0,
+          "char": "Q",
+          "contrast": 6.101,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "char": "U",
+          "contrast": 6.101,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "char": "E",
+          "contrast": 6.101,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "char": "S",
+          "contrast": 6.101,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 9,
+          "y": 0,
+          "char": "T",
+          "contrast": 6.101,
+          "fg": [
+            248,
+            232,
+            176
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    },
+    {
+      "name": "tracking",
+      "canonical_body_font": true,
+      "check_font": true,
+      "text_rows": [
+        "TRACK DESTINATION",
+        "Baratas",
+        "\u0081\u0082\u0082\u0082\u0082\u0082\u0082\u0083\u0084\u0085\u0086\u0084\u0087\u0082\u0082\u0082\u0082\u0082\u0082\u0088",
+        "KNOWN OBJECTIVES",
+        "",
+        "No revealed targets",
+        "",
+        "",
+        "",
+        "",
+        "***+,-*./0*1*23456*7",
+        "89:;<=>?*@ABCDEFGHIJ",
+        "K*LMNOP**QRSTUVWX*YZ",
+        "[\\]^V_`**a**bcdefg*h",
+        "ijklmnopqrstuvwxyz{|",
+        "Start on map: local",
+        "Select: Clear",
+        "B: Back"
+      ],
+      "recognized_glyph_cells": 87,
+      "minimum_contrast": 6.796,
+      "lowest_cells": [
+        {
+          "x": 1,
+          "y": 0,
+          "char": "T",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "char": "R",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 3,
+          "y": 0,
+          "char": "A",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 4,
+          "y": 0,
+          "char": "C",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        },
+        {
+          "x": 5,
+          "y": 0,
+          "char": "K",
+          "contrast": 6.796,
+          "fg": [
+            232,
+            248,
+            240
+          ],
+          "bg": [
+            32,
+            88,
+            136
+          ],
+          "mixed_pixels": false
+        }
+      ]
+    }
+  ],
+  "read_only_four_bank_sram_unchanged": true,
+  "full_cell_data": "shared-font-cells.json.gz"
+}

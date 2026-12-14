@@ -1,0 +1,158 @@
+[
+  {
+    "directory": "build/quality-scenes/motion/manual-wreck",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 101,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 1690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/news-turn-reduced",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 31,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 520,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/manual-shield-impact",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 101,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 1690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/manual-attack",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 101,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 1690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/automatic-retreat",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 101,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 1690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/automatic-attack",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 121,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 2030,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/escape-pod-recovery",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 161,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 2700,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/fatal-defeat",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 161,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 2700,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/news-turn",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 31,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 520,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/arrival-advanced",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 141,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 2360,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/motion/reduced-wreck",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 101,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 1690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/transitions/integrated/manual-wreck",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 41,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  },
+  {
+    "directory": "build/quality-scenes/transitions/integrated/manual-attack",
+    "native_size": [
+      160,
+      144
+    ],
+    "frame_count": 41,
+    "vblank_ms": 16.742706298828125,
+    "gif_duration_ms": 690,
+    "contiguous_pngs": true,
+    "gif_delay_quantization": "10ms steps with accumulated frame timing preserved"
+  }
+]

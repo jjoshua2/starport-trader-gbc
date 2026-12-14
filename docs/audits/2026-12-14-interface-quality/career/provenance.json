@@ -1,0 +1,12 @@
+{
+  "audit_commit": "0cf671be0039e02a9bec41dffc7ac3752ef7e2e0",
+  "verified_rom_commit": "e5c6cd0de2e00dae35675ef134693c9c464dbcf2",
+  "integrated_rom_sha256": "1b70050f3fcc9d79a868812371a590c54e2f4f0bb9b7277603582bb9815e268c",
+  "production_source_delta": "none; current main differs only in an unrelated port test adapter and documentation",
+  "academy_captures": "copied byte-for-byte from verified exact-head integration run",
+  "ordinary_rom_sha256": "64bacb48863a565b2a6040e726296fc693cca3422e857cbe44e250cf15704e40",
+  "ordinary_verified_rom_commit": "e5c6cd0de2e00dae35675ef134693c9c464dbcf2",
+  "ordinary_academy_source": "/workspace/scratch/a1f8739fcd72/starport-trader-gbc/build/controls-ordinary/academy",
+  "core_fixture_rom_sha256": "c56bd6b7c0f0a2f4f6e27a9cba5e64cae9d737b62653639ee1c34348bfc7f304",
+  "legacy_fixture_sha256": "b7d5811d94f9f3b9378e2dd790dc78334e3cd052347a3c8815f8bfdca41bf983"
+}

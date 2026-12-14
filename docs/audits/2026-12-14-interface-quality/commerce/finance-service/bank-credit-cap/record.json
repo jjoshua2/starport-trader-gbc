@@ -1,0 +1,81 @@
+{
+  "name": "bank-credit-cap",
+  "fixture": "--service-rich",
+  "steps": [
+    {
+      "label": "01-bank",
+      "rows": [
+        "Frolix Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:  99999999",
+        "Debt:            0",
+        "Loan:            0",
+        "Debt: 10% / warp",
+        "",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        ""
+      ],
+      "sram_sha256": "6156f48c8897e7339b76a5cfa074a5f927fa4a55a731bf5e2a7ba9c051e6c242",
+      "game_sha256": "1a8a699fb8f90671c7123ce7d2fb78f73c64efd29acbfe0646aed7f2dd72e645"
+    },
+    {
+      "label": "02-refused-quick-loan",
+      "rows": [
+        "Frolix Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:  99999999",
+        "Debt:            0",
+        "Loan:            0",
+        "Debt: 10% / warp",
+        "",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "NO FUNDS / LIMIT"
+      ],
+      "sram_sha256": "6156f48c8897e7339b76a5cfa074a5f927fa4a55a731bf5e2a7ba9c051e6c242",
+      "game_sha256": "1a8a699fb8f90671c7123ce7d2fb78f73c64efd29acbfe0646aed7f2dd72e645"
+    },
+    {
+      "label": "03-refused-loan-editor",
+      "rows": [
+        "Frolix Bank",
+        "!\"#$\"!%&'()*+%!\"#$\"!",
+        ",-./0,12345671,-890,",
+        ":;<=>:%?@ABCD%:;EFG:",
+        "HIJKLH1MNOPQR1HIJSLH",
+        "TUVVWTXYZ[\\]^_TUVVWT",
+        "``````abcdefgh``````",
+        "iiiiiiiijklmiiiiiiii",
+        "Credits:  99999999",
+        "Debt:            0",
+        "Loan:            0",
+        "Debt: 10% / warp",
+        "",
+        "Up: Loan Dn: Repay",
+        "A: +500 SEL: -500",
+        "Right: Coverage",
+        "B: Back Start: Save",
+        "NO FUNDS / LIMIT"
+      ],
+      "sram_sha256": "6156f48c8897e7339b76a5cfa074a5f927fa4a55a731bf5e2a7ba9c051e6c242",
+      "game_sha256": "1a8a699fb8f90671c7123ce7d2fb78f73c64efd29acbfe0646aed7f2dd72e645"
+    }
+  ]
+}

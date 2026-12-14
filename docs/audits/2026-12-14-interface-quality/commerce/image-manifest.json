@@ -1,0 +1,3506 @@
+[
+  {
+    "path": "availability/hire-contract/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d282722c7f37fd5e020091740ab1764f6a9581ce8528a49065212ca6e9bc75ee"
+  },
+  {
+    "path": "availability/hire-contract/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d282722c7f37fd5e020091740ab1764f6a9581ce8528a49065212ca6e9bc75ee"
+  },
+  {
+    "path": "availability/hire-contract/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d282722c7f37fd5e020091740ab1764f6a9581ce8528a49065212ca6e9bc75ee"
+  },
+  {
+    "path": "availability/hire-free/accepted.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f1390294b168ec864e5582af8c9e801d256165ba3273a5b75b68019b9e3905d2"
+  },
+  {
+    "path": "availability/hire-free/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4eed7262098f9ce2a817a634b3e5427d2d2086c2d11f079f7a1486b9b4ce727c"
+  },
+  {
+    "path": "availability/hire-full/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "85f12cd4cd1e987d664697c9f0f526dd149541eacef186ea76a0ff7e6fa3739f"
+  },
+  {
+    "path": "availability/hire-full/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "85f12cd4cd1e987d664697c9f0f526dd149541eacef186ea76a0ff7e6fa3739f"
+  },
+  {
+    "path": "availability/hire-full/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "85f12cd4cd1e987d664697c9f0f526dd149541eacef186ea76a0ff7e6fa3739f"
+  },
+  {
+    "path": "availability/hire-jarek/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0a759d1637a278e8937f19e79691eab6f27d56e848005d070d06b9e15c8e4a84"
+  },
+  {
+    "path": "availability/hire-jarek/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0a759d1637a278e8937f19e79691eab6f27d56e848005d070d06b9e15c8e4a84"
+  },
+  {
+    "path": "availability/hire-jarek/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0a759d1637a278e8937f19e79691eab6f27d56e848005d070d06b9e15c8e4a84"
+  },
+  {
+    "path": "availability/hire-none/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "03a5420e2d3da102227f4c7a50029b50e130b038267e5059fa0e1680d4244153"
+  },
+  {
+    "path": "availability/hire-none/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c4c0e72dfc5747203cf76d208216e7d2e9079b01c9646603fc851614f7db7f22"
+  },
+  {
+    "path": "availability/hire-none/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "03a5420e2d3da102227f4c7a50029b50e130b038267e5059fa0e1680d4244153"
+  },
+  {
+    "path": "availability/hire-wild/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0a759d1637a278e8937f19e79691eab6f27d56e848005d070d06b9e15c8e4a84"
+  },
+  {
+    "path": "availability/hire-wild/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0a759d1637a278e8937f19e79691eab6f27d56e848005d070d06b9e15c8e4a84"
+  },
+  {
+    "path": "availability/hire-wild/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0a759d1637a278e8937f19e79691eab6f27d56e848005d070d06b9e15c8e4a84"
+  },
+  {
+    "path": "availability/hire-zeethibal/accepted.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "58f72c5d75ded952459281c34ffc2c446103949e48ade795907089a76e75ffb2"
+  },
+  {
+    "path": "availability/hire-zeethibal/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "945099970d98c88086f17784b40ee7274f9dc38c7ad725aff39ef731d2b57d3e"
+  },
+  {
+    "path": "availability/pod-below/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4cd66f82b9b98895dc41e0a4bb83bed5123da0455ef16bb5838861938ddd15a3"
+  },
+  {
+    "path": "availability/pod-below/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4cd66f82b9b98895dc41e0a4bb83bed5123da0455ef16bb5838861938ddd15a3"
+  },
+  {
+    "path": "availability/pod-below/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4cd66f82b9b98895dc41e0a4bb83bed5123da0455ef16bb5838861938ddd15a3"
+  },
+  {
+    "path": "availability/pod-exact/accepted.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "24489b38ec1d267fda6f8f59c48e98b4dbe619aef651e52d7c8ed201d0f6b00c"
+  },
+  {
+    "path": "availability/pod-exact/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4716cd246afc801dcf08da95f0211f1049f148bf65d93a7ca5203fe9f7a2d939"
+  },
+  {
+    "path": "availability/pod-low-tech/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ac6d42e8d389e0e73dfcbf05d43e256d1cd81cf6d608c3da8dea11ed062f7202"
+  },
+  {
+    "path": "availability/pod-low-tech/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ac6d42e8d389e0e73dfcbf05d43e256d1cd81cf6d608c3da8dea11ed062f7202"
+  },
+  {
+    "path": "availability/pod-low-tech/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ac6d42e8d389e0e73dfcbf05d43e256d1cd81cf6d608c3da8dea11ed062f7202"
+  },
+  {
+    "path": "availability/pod-reserve-below/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "04735818cb8be0b5546383261e730f04f44314a90ebade5f47bdcc07766246d6"
+  },
+  {
+    "path": "availability/pod-reserve-below/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "04735818cb8be0b5546383261e730f04f44314a90ebade5f47bdcc07766246d6"
+  },
+  {
+    "path": "availability/pod-reserve-below/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "04735818cb8be0b5546383261e730f04f44314a90ebade5f47bdcc07766246d6"
+  },
+  {
+    "path": "availability/pod-reserve-exact/accepted.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "388df23d58d98dbcc111ea687b6f0eaa6e61549385d0a7807f75f8e9a01df0b1"
+  },
+  {
+    "path": "availability/pod-reserve-exact/entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ca18f90c0e5e5a8c2a021ffc437067f04fe8834137c3655966ab76bb87ee0243"
+  },
+  {
+    "path": "commerce-first-comparison.png",
+    "dimensions": [
+      576,
+      400
+    ],
+    "sha256": "50654a53b655097aed8a8dc006a9ef70c092300055cb293f97dcb5f7ccbb89eb"
+  },
+  {
+    "path": "final-states/average/01-route.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e2f8dea5ace2a847bb2a9696551eda5044aede56d3b6dd78103e864943deaf21"
+  },
+  {
+    "path": "final-states/average/02-average.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de73b9c72043e40e86532b85202bf4bfa5b673bd949f579cc5f1e5d651c92adc"
+  },
+  {
+    "path": "final-states/average/03-compare.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "72425942968f36f509fb467da470858016dad79d2ff2325f9e46126e122ad61d"
+  },
+  {
+    "path": "final-states/average/04-average-restored.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de73b9c72043e40e86532b85202bf4bfa5b673bd949f579cc5f1e5d651c92adc"
+  },
+  {
+    "path": "final-states/average/05-route-restored.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e2f8dea5ace2a847bb2a9696551eda5044aede56d3b6dd78103e864943deaf21"
+  },
+  {
+    "path": "final-states/contracts/01-entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5790d49560b70563cc0bf8f69ee55b0ee33ffbbdac82c1d0c45285f79b13d8cd"
+  },
+  {
+    "path": "final-states/contracts/02-occupied.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bd50fc610b0cd0a5945830e7f2354242ab1b298002eabacee622247deb5b9f51"
+  },
+  {
+    "path": "final-states/contracts/03-vacant-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "001599ce53197f7109e815dc54cf06c8cd3b1c33415e1293e73210679219329e"
+  },
+  {
+    "path": "final-states/contracts/03-vacant-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "8e61edde5300323904eb7787fedeb1da7d8cba3e69a0e482e5c367bb45038955"
+  },
+  {
+    "path": "final-states/contracts/03-vacant-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "82c591ba63e7faf341a87a408c7aa20df169b2e491ccf90f10ccefc53ef3a2a3"
+  },
+  {
+    "path": "final-states/contracts/04-vacant-refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "82c591ba63e7faf341a87a408c7aa20df169b2e491ccf90f10ccefc53ef3a2a3"
+  },
+  {
+    "path": "final-states/contracts/05-dismissed.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "7713fc366df4f46afe3258a6221408a59b80c564b666cb32ad6fbbba561c41bd"
+  },
+  {
+    "path": "final-states/market/01-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d623c297521015afb42b868b8afc2c75106483444c1dbc0ff1c9e471cd7eecb2"
+  },
+  {
+    "path": "final-states/market/02-sell.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "580a2e79f5c7f20b812706a53975cb4b637bd2939aa89ca2855aca1d210ea9dc"
+  },
+  {
+    "path": "final-states/market/03-dump.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "27669f80a388594f0998623145da6bef3519caf2dfb3d5bdf8238c59a8b30aed"
+  },
+  {
+    "path": "final-states/market/04-dump-max.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c278bdfa48026a910c784a54d4a1bd1974c7da2577cde92d3d76e80171de976c"
+  },
+  {
+    "path": "final-states/market/05-cancel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "580a2e79f5c7f20b812706a53975cb4b637bd2939aa89ca2855aca1d210ea9dc"
+  },
+  {
+    "path": "final-states/market/06-unquoted.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3b27562311e09f7f0ef6e4d0568e03d1033616b017252ab2ae27cf464119c92f"
+  },
+  {
+    "path": "final-states/market/07-unquoted-refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3b27562311e09f7f0ef6e4d0568e03d1033616b017252ab2ae27cf464119c92f"
+  },
+  {
+    "path": "finance-service/bank-credit-cap/01-bank.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "102e52a9e2ece423e1572e8db9f5a559f55fe729d371db3e5afacdf4b765162f"
+  },
+  {
+    "path": "finance-service/bank-credit-cap/02-refused-quick-loan.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c48dcf5a2d1a9aef5aafa5ea79beb593c8992ff7071a2f8acce25bd58fe67333"
+  },
+  {
+    "path": "finance-service/bank-credit-cap/03-refused-loan-editor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c48dcf5a2d1a9aef5aafa5ea79beb593c8992ff7071a2f8acce25bd58fe67333"
+  },
+  {
+    "path": "finance-service/bank-debt-limit/01-bank.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dbedd1b5fb3fdc011f62737aa6aee296ab823e814e7b7381a56e4c2bb1bec7d3"
+  },
+  {
+    "path": "finance-service/bank-debt-limit/02-refused-quick-loan.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "608ff31aaf5a3aa8e546936c7b7518655feb1cb00380cf0f67ce6219bdaf6dc6"
+  },
+  {
+    "path": "finance-service/bank-debt-limit/03-refused-loan-editor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "608ff31aaf5a3aa8e546936c7b7518655feb1cb00380cf0f67ce6219bdaf6dc6"
+  },
+  {
+    "path": "finance-service/bank-loan-limit/01-entry.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a61568616c3e6b7be76ff6b46d7dd546f52e9d9f2a88ed60918ebd95955e9ff9"
+  },
+  {
+    "path": "finance-service/bank-loan-limit/02-quick-loan.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "242c7e553204720c538ede18f91947bc6628a298b854fd3e41ed1479df1dc918"
+  },
+  {
+    "path": "finance-service/bank-loan-limit/03-loan-editor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "242c7e553204720c538ede18f91947bc6628a298b854fd3e41ed1479df1dc918"
+  },
+  {
+    "path": "finance-service/bank-no-cash/01-bank-cash-and-debt.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "14d981fa51f8b0f7ae1bcc5a24f724d232d6e41e2a0431cfa8148b6d8c7c04aa"
+  },
+  {
+    "path": "finance-service/bank-no-cash/02-partial-repayment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d0dbb5440414d277bfada87f4437ad3e51ffdf83a0971b124e2bede264696fa1"
+  },
+  {
+    "path": "finance-service/bank-no-cash/03-no-cash-still-debt.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d0dbb5440414d277bfada87f4437ad3e51ffdf83a0971b124e2bede264696fa1"
+  },
+  {
+    "path": "finance-service/bank-no-cash/04-repay-with-no-cash.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "83a7fb87626b8b42c5e78f2186ada5c1c39baa31dc43c726ef3b4cf3ec1747b0"
+  },
+  {
+    "path": "finance-service/bank-no-cash/05-edit-repay-with-no-cash.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "83a7fb87626b8b42c5e78f2186ada5c1c39baa31dc43c726ef3b4cf3ec1747b0"
+  },
+  {
+    "path": "finance-service/bank-no-debt/01-bank-no-debt.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6fe2ff902dacdc06ba4efce92d889118bf31ba90ecb6c001938722bb04598ccd"
+  },
+  {
+    "path": "finance-service/bank-no-debt/02-repay-with-no-debt.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9be42f4f6c1babd6890476a095c9705be966d5033d121596f4685680783d80f7"
+  },
+  {
+    "path": "finance-service/bank-no-debt/03-edit-repay-with-no-debt.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9be42f4f6c1babd6890476a095c9705be966d5033d121596f4685680783d80f7"
+  },
+  {
+    "path": "finance-service/bank-no-debt/04-borrow-500.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "07744d69b3536478b2b0e042201d301ed6df75531b16ac702f4df43a1aaff828"
+  },
+  {
+    "path": "finance-service/bank-no-debt/05-borrow-editor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e40f4daff385e413f5b591690dce536641f0a96fdcba85fb72be3fdbedd87860"
+  },
+  {
+    "path": "finance-service/bank-no-debt/06-borrow-step.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "02c9d0823d8717e039b2702233cca7dce605fea5be9d24ff5eb7d033af448b01"
+  },
+  {
+    "path": "finance-service/bank-no-debt/07-borrow-maximum.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6ff37c6aa22f050463ea5ba4817bf63ab3d97fc1eb7a1417c3fd1593409cd1e6"
+  },
+  {
+    "path": "finance-service/bank-no-debt/08-borrow-zero.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "02c9d0823d8717e039b2702233cca7dce605fea5be9d24ff5eb7d033af448b01"
+  },
+  {
+    "path": "finance-service/bank-no-debt/09-cancel-borrow.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "07744d69b3536478b2b0e042201d301ed6df75531b16ac702f4df43a1aaff828"
+  },
+  {
+    "path": "finance-service/bank-no-debt/10-repay-editor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9fdf8b6b17fe562d8b319e3128ec7bf6d4920bb1e342ec788e1fd256aa3b0961"
+  },
+  {
+    "path": "finance-service/bank-no-debt/11-repay-maximum.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a04e4ba6f77cbbd612966fd8e1a1a9b24ebe3c5ce1157519fe0403c99f821d39"
+  },
+  {
+    "path": "finance-service/bank-no-debt/12-cancel-repay.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "07744d69b3536478b2b0e042201d301ed6df75531b16ac702f4df43a1aaff828"
+  },
+  {
+    "path": "finance-service/bank-no-debt/13-coverage-no-pod-poor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bb8818531578c288d97b9be5d4f164cb91b9804bbf881c3f660c751eeefd2e11"
+  },
+  {
+    "path": "finance-service/coverage-policy/01-coverage-available.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4716cd246afc801dcf08da95f0211f1049f148bf65d93a7ca5203fe9f7a2d939"
+  },
+  {
+    "path": "finance-service/coverage-policy/02-installed-policy-off.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "24489b38ec1d267fda6f8f59c48e98b4dbe619aef651e52d7c8ed201d0f6b00c"
+  },
+  {
+    "path": "finance-service/coverage-policy/03-insured.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "919af2e899b2fecf8be77b0a59e5dbf69314ac42bcce5d77b8b596450fd1fd89"
+  },
+  {
+    "path": "finance-service/coverage-policy/04-policy-ended.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "24489b38ec1d267fda6f8f59c48e98b4dbe619aef651e52d7c8ed201d0f6b00c"
+  },
+  {
+    "path": "finance-service/coverage-policy/05-back-bank.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f1b8f6a924b7dd91997fc0f4af4086943f18341ee927316cc6caf0cd2ae5cd67"
+  },
+  {
+    "path": "finance-service/service-full/01-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2030a2487fb2c207791f78e058c3de68821b60b21098178c281d90d9e66d8aa0"
+  },
+  {
+    "path": "finance-service/service-full/02-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a21da0a67c007ab5261944d2365517b598059dece7097c70cab099cc19c7e79d"
+  },
+  {
+    "path": "finance-service/service-full/03-service-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2bcf694deebf8d5a8ec4f5cbf7c5728e9f06c1cd32fb68114aa9558b4527712d"
+  },
+  {
+    "path": "finance-service/service-full/04-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a21da0a67c007ab5261944d2365517b598059dece7097c70cab099cc19c7e79d"
+  },
+  {
+    "path": "finance-service/service-full/05-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2030a2487fb2c207791f78e058c3de68821b60b21098178c281d90d9e66d8aa0"
+  },
+  {
+    "path": "finance-service/service-full/06-cancel-service.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9cbe94a91655641d7b8410610555a7b951b992c57cfff3e4ea5a39dc2df3daf3"
+  },
+  {
+    "path": "finance-service/service-full/07-shipyard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e319e8a09cbc460499adb9eecfe490d41c49eb82d9d01862648a833600b59adf"
+  },
+  {
+    "path": "finance-service/service-full/08-shipyard-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e369d6d29c450269472dc2bb49a4130f016c19b37f26bea1525cc70239654a0b"
+  },
+  {
+    "path": "finance-service/service-full/09-shipyard-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e319e8a09cbc460499adb9eecfe490d41c49eb82d9d01862648a833600b59adf"
+  },
+  {
+    "path": "finance-service/service-full/10-service-shortcut.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2030a2487fb2c207791f78e058c3de68821b60b21098178c281d90d9e66d8aa0"
+  },
+  {
+    "path": "finance-service/service-full/11-service-result.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2030a2487fb2c207791f78e058c3de68821b60b21098178c281d90d9e66d8aa0"
+  },
+  {
+    "path": "finance-service/service-full/12-service-repeat.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2030a2487fb2c207791f78e058c3de68821b60b21098178c281d90d9e66d8aa0"
+  },
+  {
+    "path": "finance-service/service-full/13-service-return.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e319e8a09cbc460499adb9eecfe490d41c49eb82d9d01862648a833600b59adf"
+  },
+  {
+    "path": "finance-service/service-partial/01-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "99e7642c3fac6f86aeee3ca2a52ae077d28d0fc9409a6734b3c77e0a82cbf44b"
+  },
+  {
+    "path": "finance-service/service-partial/02-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dbd99ae4356ff3c0c77a1ae2a482610e8d3841d155ffe80bfb93be74e7957e9e"
+  },
+  {
+    "path": "finance-service/service-partial/03-service-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "57f6c3093c047ac3ccc7cf6b269f06d644f687540571534bd83e1decea18c2aa"
+  },
+  {
+    "path": "finance-service/service-partial/04-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dbd99ae4356ff3c0c77a1ae2a482610e8d3841d155ffe80bfb93be74e7957e9e"
+  },
+  {
+    "path": "finance-service/service-partial/05-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "99e7642c3fac6f86aeee3ca2a52ae077d28d0fc9409a6734b3c77e0a82cbf44b"
+  },
+  {
+    "path": "finance-service/service-partial/06-cancel-service.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dd88a3fae516c8e080177d9305a7145ef1fc3ecde87736669c3684d457b62399"
+  },
+  {
+    "path": "finance-service/service-partial/07-shipyard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d37f1c000522d79a383640ac23c5a1ef5cadcfa2fe103a81190a666c15112a89"
+  },
+  {
+    "path": "finance-service/service-partial/08-shipyard-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0cca31c40a63f4a9894ff50baa89c646144a4a21f8a60a17746774dff68a45a9"
+  },
+  {
+    "path": "finance-service/service-partial/09-shipyard-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d37f1c000522d79a383640ac23c5a1ef5cadcfa2fe103a81190a666c15112a89"
+  },
+  {
+    "path": "finance-service/service-partial/10-service-shortcut.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "99e7642c3fac6f86aeee3ca2a52ae077d28d0fc9409a6734b3c77e0a82cbf44b"
+  },
+  {
+    "path": "finance-service/service-partial/11-service-result.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4ad1eedcec539ba7372cc8863d949fb5cc8734a5db93582cf9da2bcaa16e859b"
+  },
+  {
+    "path": "finance-service/service-partial/12-service-repeat.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4ad1eedcec539ba7372cc8863d949fb5cc8734a5db93582cf9da2bcaa16e859b"
+  },
+  {
+    "path": "finance-service/service-partial/13-service-return.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "21a328080295dbab72618df065249195fa328ac48a8adfd871da5f301eefdd82"
+  },
+  {
+    "path": "finance-service/service-rich/01-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f4ce3d83a72ea3f28c69a41d819a94e75e4fac22753469a759c75de386ec6bf2"
+  },
+  {
+    "path": "finance-service/service-rich/02-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "64814b0c7bf90f029856e30ca27c339e0b6a82f5a6cf631f24af99efc64f6939"
+  },
+  {
+    "path": "finance-service/service-rich/03-service-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e64d1e40b6d26f5c2331adb15abf9436e20e107531c356ba15c5c7b020109a2a"
+  },
+  {
+    "path": "finance-service/service-rich/04-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "64814b0c7bf90f029856e30ca27c339e0b6a82f5a6cf631f24af99efc64f6939"
+  },
+  {
+    "path": "finance-service/service-rich/05-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f4ce3d83a72ea3f28c69a41d819a94e75e4fac22753469a759c75de386ec6bf2"
+  },
+  {
+    "path": "finance-service/service-rich/06-cancel-service.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c324fdeb387e42a4c0c5bd8774e26025eb58ecc70f0315c35da1b91236788a7a"
+  },
+  {
+    "path": "finance-service/service-rich/07-shipyard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2139bce530d5bd7f961c004bc12f55c9b6033673833591deeb1f292e315363c1"
+  },
+  {
+    "path": "finance-service/service-rich/08-shipyard-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b889fa4eca7a21a48c0afd29b73722ff4bc2ef07f62cf667fe9d0e0be0aea4aa"
+  },
+  {
+    "path": "finance-service/service-rich/09-shipyard-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2139bce530d5bd7f961c004bc12f55c9b6033673833591deeb1f292e315363c1"
+  },
+  {
+    "path": "finance-service/service-rich/10-service-shortcut.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f4ce3d83a72ea3f28c69a41d819a94e75e4fac22753469a759c75de386ec6bf2"
+  },
+  {
+    "path": "finance-service/service-rich/11-service-result.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d148820f8368c3050e78a0cdd6e125b9390efccdad9f3ebb1a8f4e6d0c1767bb"
+  },
+  {
+    "path": "finance-service/service-rich/12-service-repeat.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d148820f8368c3050e78a0cdd6e125b9390efccdad9f3ebb1a8f4e6d0c1767bb"
+  },
+  {
+    "path": "finance-service/service-rich/13-service-return.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "38e0bca2b06701540e5ac12d272de6116c633879732d715d95f2c01aebd42ab0"
+  },
+  {
+    "path": "finance-service/service-zero/01-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "43439cfdbbf73297bc62c51036d613a90ee2094971d9cc7dfc6efce7b6208948"
+  },
+  {
+    "path": "finance-service/service-zero/02-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b7104d5eb8cfc5af0c3d4f53bba6d0030e2055617e10bfdfe73685f3f9d2a433"
+  },
+  {
+    "path": "finance-service/service-zero/03-service-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a71eb619fd03f85877dc8d9cf2a2e97920df3c291805d3745a441dc8ae2293d8"
+  },
+  {
+    "path": "finance-service/service-zero/04-service-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b7104d5eb8cfc5af0c3d4f53bba6d0030e2055617e10bfdfe73685f3f9d2a433"
+  },
+  {
+    "path": "finance-service/service-zero/05-service-both.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "43439cfdbbf73297bc62c51036d613a90ee2094971d9cc7dfc6efce7b6208948"
+  },
+  {
+    "path": "finance-service/service-zero/06-cancel-service.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e67da01496c326e0a19d99b269112fa45f31c6555f70911c98c336a7cd7e3a5c"
+  },
+  {
+    "path": "finance-service/service-zero/07-shipyard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "beab1fdeaae2eafc56af0f956bbd7100c6dbec67c5a1cf5a07a186aa7c36aea3"
+  },
+  {
+    "path": "finance-service/service-zero/08-shipyard-repair.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "58b746f7af46c6ee07bf68e42efa9159ffdc9a4e50fb4cb136b937931bf9431d"
+  },
+  {
+    "path": "finance-service/service-zero/09-shipyard-fuel.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "beab1fdeaae2eafc56af0f956bbd7100c6dbec67c5a1cf5a07a186aa7c36aea3"
+  },
+  {
+    "path": "finance-service/service-zero/10-service-shortcut.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "43439cfdbbf73297bc62c51036d613a90ee2094971d9cc7dfc6efce7b6208948"
+  },
+  {
+    "path": "finance-service/service-zero/11-service-result.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "43439cfdbbf73297bc62c51036d613a90ee2094971d9cc7dfc6efce7b6208948"
+  },
+  {
+    "path": "finance-service/service-zero/12-service-repeat.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "43439cfdbbf73297bc62c51036d613a90ee2094971d9cc7dfc6efce7b6208948"
+  },
+  {
+    "path": "finance-service/service-zero/13-service-return.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "beab1fdeaae2eafc56af0f956bbd7100c6dbec67c5a1cf5a07a186aa7c36aea3"
+  },
+  {
+    "path": "finding-01-bank-refusals.png",
+    "dimensions": [
+      576,
+      408
+    ],
+    "sha256": "ba6908b986cb869e37507829d882bfc0734b55f8a2f0c1d96ea8c2f3ce3ec0bd"
+  },
+  {
+    "path": "finding-02-reserved-pod-cash.png",
+    "dimensions": [
+      576,
+      204
+    ],
+    "sha256": "18882e6029c5cf6a3882b1fb3be614dee700949e0ada2e2bb6728955a39d0a5e"
+  },
+  {
+    "path": "finding-03-market-footer.png",
+    "dimensions": [
+      384,
+      408
+    ],
+    "sha256": "70c38653cf7f83fb582ef3d06081e835de158803c34e7904259afbb2a24aa5f3"
+  },
+  {
+    "path": "manage/cargo/blocked-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "65877623d5759172513d7e3c764c8acc1ff8ac5e3a645afaa640fa2b934c2c56"
+  },
+  {
+    "path": "manage/controls/fresh-purchase-after-sale.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "503224f2f8f3a9974cb168f5a6141de6e7083efa63d48d274aaf39303f77a7ed"
+  },
+  {
+    "path": "manage/controls/held-a-purchase-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "1c866f8c6a9c4c0ee97ab251aa8ca17787563f037d2f98f84aa2de28620c53b7"
+  },
+  {
+    "path": "manage/controls/nested-fitted.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "76623e29d6bd0efca13480610886ac6f21be670333febff1662d1ee4eaef9579"
+  },
+  {
+    "path": "manage/controls/sale-cancelled.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4f5af4e786399723e0c4ddbd26ec77d44b811827ade922c0df19a643d90dd7bc"
+  },
+  {
+    "path": "manage/debt/blocked-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ba8502eee885840fc314a2e60289d2e2553438df885fd1096f873d873dcc1a48"
+  },
+  {
+    "path": "manage/debt/purchase-still-blocked.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dece04e6320d882ebda0283d516c4a8e7cb2234d338a5359d1742dc70407f487"
+  },
+  {
+    "path": "manage/first-sellable/blocked-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ba8502eee885840fc314a2e60289d2e2553438df885fd1096f873d873dcc1a48"
+  },
+  {
+    "path": "manage/first-sellable/first-sellable-slot.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4f5af4e786399723e0c4ddbd26ec77d44b811827ade922c0df19a643d90dd7bc"
+  },
+  {
+    "path": "manage/funds/blocked-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b3ef3eef6d4a730abb5a40303694f12e4732a0bf7ec376da23e96399383f4cfe"
+  },
+  {
+    "path": "manage/funds/purchase-still-blocked.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5add95b3b49867e9eb6b349f3d4290e24df850122da55584eeba90815c5e2d3a"
+  },
+  {
+    "path": "manage/no-capacity/blocked-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6229595e35a5d91b258e27d285fa8294a2f5dab800b1f3a68ff775d7d5bbca30"
+  },
+  {
+    "path": "manage/upgrade/after-sale.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "05c5825c7704b3029925fa61e008769d32558194c8061a9e6064069a956ad43a"
+  },
+  {
+    "path": "manage/upgrade/desired-purchase-return.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "503224f2f8f3a9974cb168f5a6141de6e7083efa63d48d274aaf39303f77a7ed"
+  },
+  {
+    "path": "manage/upgrade/fitted-final.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2ebfbeb539b9465bb3fd6042a2540aed07514d9d35fb585bb8a6f62f37a9e0d5"
+  },
+  {
+    "path": "manage/upgrade/full-buy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ba8502eee885840fc314a2e60289d2e2553438df885fd1096f873d873dcc1a48"
+  },
+  {
+    "path": "manage/upgrade/purchase-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "1c866f8c6a9c4c0ee97ab251aa8ca17787563f037d2f98f84aa2de28620c53b7"
+  },
+  {
+    "path": "manage/upgrade/sale-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bf488fa28c0f47dba2f4acea70c7d26b8749c1273989fbd7529f5125d68baeaa"
+  },
+  {
+    "path": "navigation/network/quest-galaxy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5890cb185faa10f4239df93e8b9aca2469c567ea635b6ca29e172b4ef4441a76"
+  },
+  {
+    "path": "navigation/network/quest-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9730c8eeef51a2e53ebeaab9bcfbce5c078bfd2a64ef05f66f3f5d1425529f3f"
+  },
+  {
+    "path": "navigation/network/quest-review-prices.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "270eeda4f4131284542636fa1526c62def04e69a72d0ff0f7307e352debede8a"
+  },
+  {
+    "path": "navigation/network/quest-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4130a24a28b0fa8533666c4939cf7c7efcda9407d733d0923d5b7823fe6a3a6a"
+  },
+  {
+    "path": "navigation/no-route/empty-galaxy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "01989d616187681b669ef057d190f390abde339822daae91ec644caf2dd1f33f"
+  },
+  {
+    "path": "navigation/no-route/empty-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "97c54a47d4c4f5420d7f76d41a3be84d1ae980445cfb9fe46fb915bcfec90985"
+  },
+  {
+    "path": "navigation/quest/quest-flag-cleared.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3e5489eaa07b899306732669c1192246c33c835cdee4241c594d0063538fbc3f"
+  },
+  {
+    "path": "navigation/quest/quest-flag-restored.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "79d1bc044a8d890163b0bddd408dd9b60808863f32868b0a6929cdded666d211"
+  },
+  {
+    "path": "navigation/quest/quest-galaxy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "79d1bc044a8d890163b0bddd408dd9b60808863f32868b0a6929cdded666d211"
+  },
+  {
+    "path": "navigation/quest/quest-local-cursor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b388998ec83cea27ef2065079bf48e75fe80ff7e160e288506bb48c4c115ff40"
+  },
+  {
+    "path": "navigation/quest/quest-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "8ce244d760364c3ef34ee8474548f3f092085121e6d342b42fcedb8c6c9b2ab9"
+  },
+  {
+    "path": "navigation/quest/quest-review-prices.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f2fdbd08eb6efcb737e0e1372c9362aea2f26f514454a25404fdd25cd98521de"
+  },
+  {
+    "path": "navigation/quest/quest-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "52b9d032bfc49128b4a492ec1995644184cf31c6bb089418635503535b62c790"
+  },
+  {
+    "path": "navigation/route/early-12/early-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/early-240/early-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/early-30/early-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/early-82/early-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/explore-cursor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "334a4b9c2b7245a7667398bc1f83cbfa653d1c3f1bb1e658090a92565b8a5891"
+  },
+  {
+    "path": "navigation/route/explore-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e2f8dea5ace2a847bb2a9696551eda5044aede56d3b6dd78103e864943deaf21"
+  },
+  {
+    "path": "navigation/route/explore.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f2e8e0efac527a3cbc9dcd65a9a3e4634a1952f90a3c23737356efcc3853cd3e"
+  },
+  {
+    "path": "navigation/route/galaxy-cursor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3c1f2ab00925662d3e8957a03acd0e5e66c42def50b4cf5e538d5b5837d7dc33"
+  },
+  {
+    "path": "navigation/route/galaxy-cycle.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bf04d2686d8326f54e4700ccc9a1714c05e48d1ac9a4181ef1395f4b14ac2e16"
+  },
+  {
+    "path": "navigation/route/galaxy-review-prices.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de73b9c72043e40e86532b85202bf4bfa5b673bd949f579cc5f1e5d651c92adc"
+  },
+  {
+    "path": "navigation/route/galaxy-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e2f8dea5ace2a847bb2a9696551eda5044aede56d3b6dd78103e864943deaf21"
+  },
+  {
+    "path": "navigation/route/galaxy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bf04d2686d8326f54e4700ccc9a1714c05e48d1ac9a4181ef1395f4b14ac2e16"
+  },
+  {
+    "path": "navigation/route/local-cursor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a2a339b6f52ebb5781d0c00bb62f009146e1dbb87d3a992d3dbd41025e945f59"
+  },
+  {
+    "path": "navigation/route/local-review-prices.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de73b9c72043e40e86532b85202bf4bfa5b673bd949f579cc5f1e5d651c92adc"
+  },
+  {
+    "path": "navigation/route/local-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e2f8dea5ace2a847bb2a9696551eda5044aede56d3b6dd78103e864943deaf21"
+  },
+  {
+    "path": "navigation/route/local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/port-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/tech-cursor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "57d5ffef26fb5c7eed3eca9bd5d3c90edc9a5e4719cc3b271eeac3cfc116c84c"
+  },
+  {
+    "path": "navigation/route/tech-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f8205cc7179baac966d472fc1b18c9cfa84f8df9641c96eef25c3e56ffdf1438"
+  },
+  {
+    "path": "navigation/route/tech.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b991ece2819cf5da890772b6c4556b396ecc0d525c9d5f8c3ec5ac9e0908e0df"
+  },
+  {
+    "path": "navigation/singularity/singularity-cursor.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "34a56514ed9f57b61f7199193aa5f21ff0ce988b0bcd3b0b4279c81d8856967a"
+  },
+  {
+    "path": "navigation/singularity/singularity-review-prices.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f2a03f306cd01f62246a70fc0bd6447f8cdd02585c1df2fca2ea7d0546cbb942"
+  },
+  {
+    "path": "navigation/singularity/singularity-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4df91ae9b7f475a493e261d981a986687ac4622a217fd7c7e2845bb71900809c"
+  },
+  {
+    "path": "navigation/singularity/singularity-ten-worlds.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ddfcb73a9ceec511307354c458a1a9d03e3137d5ff6bcef8b22989c3dea2ab3f"
+  },
+  {
+    "path": "navigation/singularity/singularity.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "147d286abb4588697429ad9417fa3965301d139f34a8d15d1cb9da33514219c5"
+  },
+  {
+    "path": "navigation/wormhole/wormhole-galaxy.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "822969670b845726d2db7073d6b3a31771372e88ccb8d1e4ecf124429d039969"
+  },
+  {
+    "path": "navigation/wormhole/wormhole-local.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3594582573e455615bd3e0f5d9ee6932cc11af03cd341cf3c86cd252713c709e"
+  },
+  {
+    "path": "navigation/wormhole/wormhole-review-prices.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "682cc328997235c43d5e03a27d70ced39e7a98ad61a54a664cbb757738511a33"
+  },
+  {
+    "path": "navigation/wormhole/wormhole-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "761c0e8a595a89023c5ce35518ad52d2f368ded616d86bc8cf2fcb6433cec3ee"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-0-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4daa10a77a5cd06073665a85e1c7ff5dac50857bcff10874f2e27f454bca71c0"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-0-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "34c238f4409d0f375217d910ec2ca545c3509aaeb979cae3294058bb6c0a0e76"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-0-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "466f3216b0aa61d599506d8d1a847b8a044979bf8abf94bdc2d5508edd2669d3"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-1-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "86861662cebf85a9fdea674b66a84d813f79f71f48eaa55f5013a00f22dda7d9"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-1-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "066747df6b5e7aac96a7a64f704dc7f791d8ddbd8571618cc6e54268bb29f9a6"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-2-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2da60843035472649db737e854cff64d12f575418d0de852241e40eac9ed0830"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-2-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "286717a8a5275f802cb26f3f1780144afd73579ed8b5890cbee6baee0bc17680"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-2-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3be9b0c3cfe477f94a55f4e584521bceb0f427f7f49f32ad141dd90653f32743"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-2-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a971408781dd9d97753f220d654c1589872a6cbca953a05af3f39c5e94c6b0d7"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-buy-2-4.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "92663861f9219d1a2ad1c3492154153e16d30ecb791a4aecae3050f318617e38"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-0-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4a5001394bd67d1a82c6f6c432af998cb06d060f526de82ae7ede2188e8389f0"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-0-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "09f5801b35579e6f3cfe9283432558389711450ae38044bef03635d04ba67788"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-0-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f03c688121bd2dbccc14c14621fd4645ec4ce5b46ab26e4f923d358da5622697"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-1-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6d0d6041d5c96846e03f6cc6d91f17983f05d1b66286ee14093033c629bc336e"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-1-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "94354b2b2104f14a83711f5ec8b0d6ead383c3b3816a0787eef3a60a2bbcc169"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-1-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9b56d8c2e83f32ae5a1b1b52d31ceb15d9528bc5193fb2194fe5fbd31f4c2a62"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-2-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5049e7172c7fbf304db873a5fa1a0d87a9debf8dea0113e69a8e070dad9f3fd0"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-2-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ba2c32b22225006667e91de48402cb0de0018a60d7b27527aa177bade0b1aca8"
+  },
+  {
+    "path": "panels/equipment/equipment-overview-sell-2-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ca38ab0b6bc625b8fd912a3ed09ad412b8ee27a06b01529f82888a7bf2dda221"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-0-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "65bb6282f76666a053dd35e93969db25d1992f98c9a5ce3f2a601d03fb9af882"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-0-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d22face5459c123f9e2d65d8beec05bef1a85a9ce5593d7c7c7fce31150e08d4"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-0-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "aaba859f0ab21d568c936a7bdacb75a64f5010af3397209365b13419d12a15c1"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-1-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f67357611775dfbf1409d2475e1a071bf9ceaebd84b20fe31ab5e1a6fcefb381"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-1-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "1be8999da0389cdf7f22c3209897882cc5f282496e1b9d7e9f5fcbc136647eb7"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-2-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "00c04738d893f6454accbaf43cb37d3e3b16635486c4a270cbcebfcaf705a004"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-2-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dd596f6dd25203730254ec32339f8bca732d0243529be8a7ad3dcc6f2a817dc3"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-2-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "74dbcd1ea92f466cadde603f819aa20375e9f8ac6c5e3380c2d308f352e1ef39"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-2-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "57558707241da64698fdd3d6f55cca4eb028da84736e22ca6a5f02645be21a19"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-buy-2-4.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "789db2e3b4c9a9c50d4bf45b58f86b7e569571ffdf8adea8508136113cade6cb"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-0-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9d89201082f091df672799e605e33d31e0f74d4407555358006d07cada3c27e5"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-0-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3c6b6d45c0535f2334e8268cd709b0654b347e2e55119cabca5c3a36f2118729"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-0-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4bd7383cd1e1194d32ddb0e43b07e4d60308c905083838483515981b7658f378"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-1-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "cc9101d929e555cb4759b00e49a76521df6a26fab1b01da1f75179d5cba7fff9"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-1-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "375d1ae323573c2a181238b06be0af17e10ac085c136511f89d8f9fdffd2fe95"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-1-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a4bb59340995ae294dbebd5be9779a6328b688e30e80e9ec9ef71fa9a9e7652d"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-2-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6aa86645bb2d789a60c4e914edb01492e45ff68a14e5a7c8157e9cf7c7f65e00"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-2-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6b155304e5b6d547b7613fa7b23b03d8489689ce0830a5b2f43688308c24632b"
+  },
+  {
+    "path": "panels/equipment/equipment-sale-preview-sell-2-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "05315311cb76eb66de85676500d50f0b66e81ceef127c294339d99fab19c88f2"
+  },
+  {
+    "path": "panels/loadout/equipment-overview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "cd16cfd9c43ba6e3767f41c19a4d5eac511cfd0b12ddf1c111bc495fd4e1c832"
+  },
+  {
+    "path": "panels/loadout/equipment-sale-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "067b6693a9888ec30a224d5b2dc82e32e9a2d21fd1efbb5b4acc0936928b0a2b"
+  },
+  {
+    "path": "panels/loadout/starting.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "7fc6247261e00f734b95bebae89fba90768fee6b853a947cde40f292e06d3157"
+  },
+  {
+    "path": "panels/profit/normal-sell.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "20e752b9d1b74466d09656b78a66466f7f87a11aae0f662ada08f59ffb8c0806"
+  },
+  {
+    "path": "panels/profit/profit-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "cf1cd642dd2630ca524685e10d59874581fdef68ead043eef4053322c1f1aba7"
+  },
+  {
+    "path": "panels/profit/profit-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a65d311012250d0494274b0021b432fccaf74e4b045ea0cf875b7493fd6e7930"
+  },
+  {
+    "path": "panels/profit/profit-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "0f86434274833426f39bf65e3f98bb4847c2597a8a6f407a8010768348da8556"
+  },
+  {
+    "path": "panels/profit/profit-8.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "91325e811e97ef19e1b4f29714ca95ce7c6e05c1e24368a02d5b84784f372dc1"
+  },
+  {
+    "path": "panels/profit/profit-9.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5ca6b278065dffb714d2f88a57d89f643b06219895d7258e020efdcf64c6b925"
+  },
+  {
+    "path": "panels/profit/profit-after-one-unit-sale.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5f8f5c94d4ecde52d4c5b6d8ada9151b51a604b2a04d31f41115804e01cdad49"
+  },
+  {
+    "path": "panels/profit/profit-water.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "7e4cec4d3ccd18ac830ef4d8b463b0f7ff2cecd28cb397078681977abc5d2237"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-00.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ac8f5b71a51d0bc721ffb23b320a14870d7145998d7bbbf69c7039b82bb83b96"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-01.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "18aa1e8bcbe07979131afd9a0eb7bbe26b4cfa102f233f5edfc6b0bfbbf2b045"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-02.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "8b687e1ed6d84fb0340da607276a23e235fd858b9b716d8d421689dcf66fddeb"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-03.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "8fdeea1859ca226ce1b8e9e028ace91f542444ab14ce34977c452442b7ba1f82"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-04.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "88caec4fcb974f9e61e35ff7cc2bb5f9cda663fac8f48615a3b1c9996f4e088d"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-05.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "687e649fd10378b741b07092c05fc0ea4f71e5903f964ab637238c06ce1befe0"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-06.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "739f5c60365b1a981f60940b467bcddaa88bb3bfbeb6ade9320b724b5e79594a"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-07.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "dc410f07116350b413e95ad3508c97cc543cc2f8a718c8a8fedf81368948043b"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-08.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "515998095a68e1dc3dbc65797f75d4dcd0104f3ae108b7a2e8d90fe7ed870446"
+  },
+  {
+    "path": "panels/quantity/trade-panel-buy-09.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "40915cb6624f5c6ae67f78a82f8af9511a986301a35b7e1abcc2340be8674bf0"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-00.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bdb2892c4e1e1f2d7f83adaf76465dc634e239c74e35dd21809fa659c3f1b8ad"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-01.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6cef4560ed629bbf1d04ab0883bd78a86eb230545bfafcbddddb3ec07f7bc824"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-02.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2128a16ddcfc55e0fd0e6de7feefb29dfc488ac4413fc33d3a75174d5cced016"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-03.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "8cb5a4563ef5a207e84c5b382b1213f152d1bb7aa2e68c875cc6c0ba2974a621"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-04.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "573e256dc8a11e5b0feb9f196d2ebca0bb273c087e03b1b16bd83a4e0705eabf"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-05.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2826c6e071fa9c41d5c37cc1b16bdd60b72541d9b9ca9fe65ec8c8999e213cc8"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-06.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "65cc4dc533436995ac5bd9aab99b6843d2649dd7196b38445ffb074a84301295"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-07.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6bde699fbf049166a2d88c8eaa11c4c36a15dc1bfe19055fc0f86721cd1823f2"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-08.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c318730d26bbfc02265d73e2f39ca4bb915aab5a43861406509016469432c115"
+  },
+  {
+    "path": "panels/quantity/trade-panel-sell-09.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6c7450a34929f7538b69c55bdc7d7b53b4c56d4888f66204fcdee12d3180dea6"
+  },
+  {
+    "path": "personnel-integrated/blocked/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d282722c7f37fd5e020091740ab1764f6a9581ce8528a49065212ca6e9bc75ee"
+  },
+  {
+    "path": "personnel-integrated/blocked/refused.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d282722c7f37fd5e020091740ab1764f6a9581ce8528a49065212ca6e9bc75ee"
+  },
+  {
+    "path": "personnel-integrated/blocked/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d282722c7f37fd5e020091740ab1764f6a9581ce8528a49065212ca6e9bc75ee"
+  },
+  {
+    "path": "personnel-integrated/blocked/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3ae2e74c6203be69fa5a8a8d42ec4a7ec4839fee09064c8328a4651d3ebc5848"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e5ba79f0a0d093b7fc1406b7c385829eddf21299c6f2db8060590cd806ea2102"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b9e3680ce0fb1d1334f2ebdf14cbf8053e14cd87fd6af17705ba54d0ab3821bd"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9713d69f25f74ab0442afa557820e3f2c3122a2ac71ce735859e79a2eff33d18"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b9e3680ce0fb1d1334f2ebdf14cbf8053e14cd87fd6af17705ba54d0ab3821bd"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "7ab2332dd4ab619fce735b439d85aeae4b67f460f30a5206e87649698e4b772b"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "13e00d6ec68079c5ea6298b62d49dcca2431c35ca80d14a772b916a7a5f1cd4d"
+  },
+  {
+    "path": "personnel-integrated/bonus-cap/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "7ab2332dd4ab619fce735b439d85aeae4b67f460f30a5206e87649698e4b772b"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b30c9b57a0ff28c75f6f58ca160701eac6810cdb9695f2d6b5128a76cd7bef18"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "fe7e2b34f8a895b3c51a33c54a5ca1a4828a9958d8e5db557fb5faa34ce1e17e"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "62a918af10b2b6f4a17bd2650c97ea9cc9b6a8427dfbd810c4539933413b39b5"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "fe7e2b34f8a895b3c51a33c54a5ca1a4828a9958d8e5db557fb5faa34ce1e17e"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5fdc04ee8108a70339900dd5b6d57651d8044afa78f2b68c851a89b0b263c52f"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b90084282959d05dd5c7843f2072714541c9835713e06e1f8084ba6c2b1d0928"
+  },
+  {
+    "path": "personnel-integrated/equipment-hard/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5fdc04ee8108a70339900dd5b6d57651d8044afa78f2b68c851a89b0b263c52f"
+  },
+  {
+    "path": "personnel-integrated/impossible/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b30c9b57a0ff28c75f6f58ca160701eac6810cdb9695f2d6b5128a76cd7bef18"
+  },
+  {
+    "path": "personnel-integrated/impossible/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "af8e20b45a10bfa3db78d4dfe540863ea5dc84daa13f9231de310d3c9046119c"
+  },
+  {
+    "path": "personnel-integrated/impossible/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "62a918af10b2b6f4a17bd2650c97ea9cc9b6a8427dfbd810c4539933413b39b5"
+  },
+  {
+    "path": "personnel-integrated/impossible/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "af8e20b45a10bfa3db78d4dfe540863ea5dc84daa13f9231de310d3c9046119c"
+  },
+  {
+    "path": "personnel-integrated/impossible/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b3a1b5516fea57b55fbaabb0b0d79bd3def8a19d824d5c318ea1640e1a14a00b"
+  },
+  {
+    "path": "personnel-integrated/impossible/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b6523c1f43533fe2d0e15af279984e081e8f75888898600be3be2b597f4d4dc3"
+  },
+  {
+    "path": "personnel-integrated/impossible/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b3a1b5516fea57b55fbaabb0b0d79bd3def8a19d824d5c318ea1640e1a14a00b"
+  },
+  {
+    "path": "personnel-integrated/named/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "756848dfb778aa7c64ea73ee434f51fea83b6582d246ed61f06b4df03c2ead11"
+  },
+  {
+    "path": "personnel-integrated/named/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4eed7262098f9ce2a817a634b3e5427d2d2086c2d11f079f7a1486b9b4ce727c"
+  },
+  {
+    "path": "personnel-integrated/named/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f1390294b168ec864e5582af8c9e801d256165ba3273a5b75b68019b9e3905d2"
+  },
+  {
+    "path": "personnel-integrated/named/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4eed7262098f9ce2a817a634b3e5427d2d2086c2d11f079f7a1486b9b4ce727c"
+  },
+  {
+    "path": "personnel-integrated/named/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ea350e393f54e0fc48abc747e41e73fc50ced373ac8b5dcea5bb2fb9862d98ae"
+  },
+  {
+    "path": "personnel-integrated/named/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "26ddf65cd8aa3e4c01e0f1a57dfbbd862d7ac9f01f6883b726f1eb5c681a12f6"
+  },
+  {
+    "path": "personnel-integrated/named/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ea350e393f54e0fc48abc747e41e73fc50ced373ac8b5dcea5bb2fb9862d98ae"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "804558d384dbd6812c69a38e3f06c800bb9acefdecb895ccec07fdfaad438c5f"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "587d6a19941e3f6962eebdaf5260a8f871f3b362313db116efd7ad802ebf1f1a"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e454f492c967664ffc9355b71e657cfe399fd0f25ac2b491780d048fa5d5c2ad"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "587d6a19941e3f6962eebdaf5260a8f871f3b362313db116efd7ad802ebf1f1a"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2555781ba6bf27fe7dfd19448a1dcdc63b7fc8172319ff9b951d12e47c2d47fe"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2555781ba6bf27fe7dfd19448a1dcdc63b7fc8172319ff9b951d12e47c2d47fe"
+  },
+  {
+    "path": "personnel-integrated/strong-crew/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2555781ba6bf27fe7dfd19448a1dcdc63b7fc8172319ff9b951d12e47c2d47fe"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f9c3d66ce33793a38d88e925c5fbdc21d33d4d648cfadd17edfad10b92495284"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "945099970d98c88086f17784b40ee7274f9dc38c7ad725aff39ef731d2b57d3e"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "58f72c5d75ded952459281c34ffc2c446103949e48ade795907089a76e75ffb2"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "945099970d98c88086f17784b40ee7274f9dc38c7ad725aff39ef731d2b57d3e"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "82fbd4c3be09d0dbaddf6ae9934021ed231bc0674f59206cf46d1756f60d04b0"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "9d50bf4117d07173c28e363349f3842730c4ed0fd6a5ffff346e652f5a38cb76"
+  },
+  {
+    "path": "personnel-integrated/zeethibal/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "82fbd4c3be09d0dbaddf6ae9934021ed231bc0674f59206cf46d1756f60d04b0"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/aboard.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "756848dfb778aa7c64ea73ee434f51fea83b6582d246ed61f06b4df03c2ead11"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/hire-preview.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4eed7262098f9ce2a817a634b3e5427d2d2086c2d11f079f7a1486b9b4ce727c"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/hired.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f1390294b168ec864e5582af8c9e801d256165ba3273a5b75b68019b9e3905d2"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/reopened.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4eed7262098f9ce2a817a634b3e5427d2d2086c2d11f079f7a1486b9b4ce727c"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/stats-after.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ea350e393f54e0fc48abc747e41e73fc50ced373ac8b5dcea5bb2fb9862d98ae"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/stats-before.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "26ddf65cd8aa3e4c01e0f1a57dfbbd862d7ac9f01f6883b726f1eb5c681a12f6"
+  },
+  {
+    "path": "personnel-integrated/zero-cash/stats-cold-resume.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ea350e393f54e0fc48abc747e41e73fc50ced373ac8b5dcea5bb2fb9862d98ae"
+  },
+  {
+    "path": "sheets/availability-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "c5c4a97f0359cff405f8d279e882ff1af61d709b690f20c89a6540eb739eeebb"
+  },
+  {
+    "path": "sheets/availability-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "322e0dd8833ab74794f6044275101eb75e418cf82b9742ec0188bba829d484a4"
+  },
+  {
+    "path": "sheets/availability-03.png",
+    "dimensions": [
+      640,
+      352
+    ],
+    "sha256": "20a99270f00c42230a6e96a39f314e3eb281969f9c8b2773ef3b2b75d7d523fa"
+  },
+  {
+    "path": "sheets/final-states-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "0058f33091baf27fb6cb71d270b1d362e0fafee8805f56c607e43ea3716722b8"
+  },
+  {
+    "path": "sheets/final-states-02.png",
+    "dimensions": [
+      640,
+      352
+    ],
+    "sha256": "2edaaf343ff75ef5ccf20b3a028889de8d2a57c6ae4a5b4169df4b80140ccc6d"
+  },
+  {
+    "path": "sheets/finance-service-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "527785c3eaeb40b5feba59f4ddbdcd5db5d8e32a224c29a5fe463266896ba0ac"
+  },
+  {
+    "path": "sheets/finance-service-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "03d24d68280a331db877086991a07506419f026e5c490ccfe2c5b7ef68bccf30"
+  },
+  {
+    "path": "sheets/finance-service-03.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "1455f6c616b0ec899fd4c30968f54736e0402aaaf317c189084efcd03c156167"
+  },
+  {
+    "path": "sheets/finance-service-04.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "3fec9717ae00d953a19046411a9e277237eff8ec1607bc7c43c439b938b84dca"
+  },
+  {
+    "path": "sheets/finance-service-05.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "6225f12db6e2c75436f185781f08a01ba978c17780b7927672982127d837362c"
+  },
+  {
+    "path": "sheets/finance-service-06.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "2db40e684cb6461f0663e06c211c36b18d3205aa6d43ea44acff2ae1d5a19d93"
+  },
+  {
+    "path": "sheets/finance-service-07.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "402ad2ff02181298140b1116d28d595bec370435db7c2b4276bfe786e2780c43"
+  },
+  {
+    "path": "sheets/manage-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "55da1f54cdb6da2196060e84b6fc0efcfc1df91e86101790cf482096caa7b9cb"
+  },
+  {
+    "path": "sheets/manage-02.png",
+    "dimensions": [
+      640,
+      352
+    ],
+    "sha256": "aa5d8dec2ddb68286060ad53553f7b7d1a78e1ade82a484be2eb125c2aad6d86"
+  },
+  {
+    "path": "sheets/navigation-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "7f6f5c3cedb859c2de643d3ae489069978d5a7b83a0f6132acf89da82bd74f55"
+  },
+  {
+    "path": "sheets/navigation-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "320c873cbe6f14669123e78ce7e69fa24469bd48f56099fd51dea23c109872b3"
+  },
+  {
+    "path": "sheets/navigation-03.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "7c1279e664f8d0a3c3f46e6ab5ce11cc1e35c8c4cd64b2d21609021ae1b57aba"
+  },
+  {
+    "path": "sheets/navigation-04.png",
+    "dimensions": [
+      640,
+      352
+    ],
+    "sha256": "655a086e218ba06f7736f9f9479fcf3095d67ceaaceef42e04d6ee67da779f64"
+  },
+  {
+    "path": "sheets/panels-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "603e46f758c2127edcc0b7c45f4e26b10bb9c0e26163608d00773acdf11a16f5"
+  },
+  {
+    "path": "sheets/panels-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "baac8473fb1a5e67dd75bb175276b29e0f52df8fe1a29d74d5aef904cb6cddb3"
+  },
+  {
+    "path": "sheets/panels-03.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "8a74d0299ed05acaf07db9e79fa8193061f6c12a6433a5e65401b497b25573f4"
+  },
+  {
+    "path": "sheets/panels-04.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "6fcf11180b05969db5f0723dffbed013f0e33329506a3ed92931a027aa941ac1"
+  },
+  {
+    "path": "sheets/panels-05.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "9978218f769fd7570dab1f41dc6a404d26a0d7e710327e36b6b62b5dae2f8138"
+  },
+  {
+    "path": "sheets/panels-06.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "e56a55965155fb70b2a1a4a8e3c2666e8c1310f244c25937d7795c2e67930d93"
+  },
+  {
+    "path": "sheets/personnel-integrated-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "f4ba871d9729a51e3f857eaa467c61aaaa94bd539e0e24c47abac881402da34f"
+  },
+  {
+    "path": "sheets/personnel-integrated-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "0b84ee0a9f746254cb8b755d1a92741dc1cb270ad5283c2fcd0153331766d984"
+  },
+  {
+    "path": "sheets/personnel-integrated-03.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "52497ddd8fa1c02283ce7aa0ad662190664a9e83a4be23743cda9dd66f43278e"
+  },
+  {
+    "path": "sheets/personnel-integrated-04.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "c397f99a8848c26884fd5e05dee6a2af4ce7ffdf0e184d3b0d738cd5d6e8de4a"
+  },
+  {
+    "path": "sheets/personnel-integrated-05.png",
+    "dimensions": [
+      640,
+      352
+    ],
+    "sha256": "66d80e10112943897d3ebfb151719588cbf062f65177b42840fa88202a1610e2"
+  },
+  {
+    "path": "sheets/ship-trade-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "487a76e33228ec75cfb6817a187f12946847a1a68ac4ca858908544173fb85e1"
+  },
+  {
+    "path": "sheets/ship-trade-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "adea9e1d5cdd3f70e00676467fad6c33fad345b71fbe0aa45223173cedc7fbee"
+  },
+  {
+    "path": "sheets/ship-trade-03.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "8d3536f9e41d1d52465ae123973be6af87b96f40494f68fa96b8d0067cd6f930"
+  },
+  {
+    "path": "sheets/ship-trade-04.png",
+    "dimensions": [
+      640,
+      176
+    ],
+    "sha256": "bbbffbb3f4b3a04468d9842ef5ddd6750ab2130be2d8027144b0c8f45c5fdf22"
+  },
+  {
+    "path": "sheets/showroom-01.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "4dc0e0b5c507f2521fe5c888066b7011c0bfb3b51afb626a016ccaf2ad66268c"
+  },
+  {
+    "path": "sheets/showroom-02.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "8eb504fb35fe3c006e26aea4171752108f299ba85a0f7ca780eebc39d21bf87c"
+  },
+  {
+    "path": "sheets/showroom-03.png",
+    "dimensions": [
+      640,
+      528
+    ],
+    "sha256": "e48df0f43b07bd5460e450b9785669da9a4baf12688e20d3ac2aeac1ddcf0777"
+  },
+  {
+    "path": "sheets/showroom-04.png",
+    "dimensions": [
+      640,
+      176
+    ],
+    "sha256": "c7f7b3ab9cdf26bb7d3910a1d0a3424ed066c943908c8d98a76fda28ca503f0a"
+  },
+  {
+    "path": "ship-trade/mixed-keep/after-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4df95413ae3385e63b1c934d099613aea488a49c00f98c0a2c7ea7a8fad742a9"
+  },
+  {
+    "path": "ship-trade/mixed-keep/before-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "76623e29d6bd0efca13480610886ac6f21be670333febff1662d1ee4eaef9579"
+  },
+  {
+    "path": "ship-trade/mixed-keep/cold-resume-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "4df95413ae3385e63b1c934d099613aea488a49c00f98c0a2c7ea7a8fad742a9"
+  },
+  {
+    "path": "ship-trade/mixed-keep/committed-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2b5c914149a924e9ebd7673db172e5ad389e0401c1f8d851e0ea2ae143abf4d1"
+  },
+  {
+    "path": "ship-trade/mixed-keep/initial-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2b5c914149a924e9ebd7673db172e5ad389e0401c1f8d851e0ea2ae143abf4d1"
+  },
+  {
+    "path": "ship-trade/mixed-keep/showroom.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f7740c187cf119e004e8ef7f8b75e2d145de192d8ea72575f968befce4cdf91c"
+  },
+  {
+    "path": "ship-trade/mixed-keep/water-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d10bbf7c52ebec7b1683d21b435978a13528fbd5b42dc7a173ff31cfdc9d2fc4"
+  },
+  {
+    "path": "ship-trade/mixed-sell/after-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "33eb7448d4f0530251e93f956f152ea821d4617aa06c2deea078208df84dd446"
+  },
+  {
+    "path": "ship-trade/mixed-sell/before-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "76623e29d6bd0efca13480610886ac6f21be670333febff1662d1ee4eaef9579"
+  },
+  {
+    "path": "ship-trade/mixed-sell/cold-resume-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "33eb7448d4f0530251e93f956f152ea821d4617aa06c2deea078208df84dd446"
+  },
+  {
+    "path": "ship-trade/mixed-sell/committed-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d72d7653b11f4ed945b6fc8fa38ef912f8caa736b2bce8c9d9463ec580bbb06e"
+  },
+  {
+    "path": "ship-trade/mixed-sell/initial-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2b5c914149a924e9ebd7673db172e5ad389e0401c1f8d851e0ea2ae143abf4d1"
+  },
+  {
+    "path": "ship-trade/mixed-sell/showroom.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f7740c187cf119e004e8ef7f8b75e2d145de192d8ea72575f968befce4cdf91c"
+  },
+  {
+    "path": "ship-trade/mixed-sell/water-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d10bbf7c52ebec7b1683d21b435978a13528fbd5b42dc7a173ff31cfdc9d2fc4"
+  },
+  {
+    "path": "ship-trade/no-fit/after-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e9c8e2a822c3730c6bcf69f8d1c6af65641ce0b8604b2fc22ddedaa3854555a4"
+  },
+  {
+    "path": "ship-trade/no-fit/before-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "76623e29d6bd0efca13480610886ac6f21be670333febff1662d1ee4eaef9579"
+  },
+  {
+    "path": "ship-trade/no-fit/cold-resume-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e9c8e2a822c3730c6bcf69f8d1c6af65641ce0b8604b2fc22ddedaa3854555a4"
+  },
+  {
+    "path": "ship-trade/no-fit/committed-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e135fbef210b5ede475c3251b33b460905a550e82d60d472173c75eee3713ca9"
+  },
+  {
+    "path": "ship-trade/no-fit/initial-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e135fbef210b5ede475c3251b33b460905a550e82d60d472173c75eee3713ca9"
+  },
+  {
+    "path": "ship-trade/no-fit/showroom.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "01b2dec55f8755547dded0111e9c010afb133c04ed32568de0ea403e5472fbf3"
+  },
+  {
+    "path": "ship-trade/no-fit/water-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "d10bbf7c52ebec7b1683d21b435978a13528fbd5b42dc7a173ff31cfdc9d2fc4"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/after-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de7419f70c61af12956cf8a0b7a1c0cc4425e95d57ddfbd35bab9474d4ed0a84"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/before-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "63420520c1a9ac0ced7732288f79775f46f8f12a662c44b6ec3ddb5c037bdd24"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/cold-resume-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de7419f70c61af12956cf8a0b7a1c0cc4425e95d57ddfbd35bab9474d4ed0a84"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/committed-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ef84e139ca3d250b3491bd020b46a6091139f56158fdc453f14a038809ab5e17"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/initial-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "ef84e139ca3d250b3491bd020b46a6091139f56158fdc453f14a038809ab5e17"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/showroom.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e94314f00e76fdbbecab647cec9dc1c1ebe30874751e3ba69cb370204c7be77f"
+  },
+  {
+    "path": "ship-trade/ordinary-cargo/water-quote.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c7f8f0ffd8321f6e3366793f0c5f4edcc14f6f4f283f6a4d8292b5a17a471bae"
+  },
+  {
+    "path": "ship-trade/ordinary-empty/after-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de7419f70c61af12956cf8a0b7a1c0cc4425e95d57ddfbd35bab9474d4ed0a84"
+  },
+  {
+    "path": "ship-trade/ordinary-empty/before-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "63420520c1a9ac0ced7732288f79775f46f8f12a662c44b6ec3ddb5c037bdd24"
+  },
+  {
+    "path": "ship-trade/ordinary-empty/cold-resume-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "de7419f70c61af12956cf8a0b7a1c0cc4425e95d57ddfbd35bab9474d4ed0a84"
+  },
+  {
+    "path": "ship-trade/ordinary-empty/committed-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "77d852382466f5c45ab5ea028d01001d4649b5019ddab11bff4091dc26b38f63"
+  },
+  {
+    "path": "ship-trade/ordinary-empty/initial-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "77d852382466f5c45ab5ea028d01001d4649b5019ddab11bff4091dc26b38f63"
+  },
+  {
+    "path": "ship-trade/ordinary-empty/showroom.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bb4f927160eb597f14e33b49a39e54b16f94b8b5deccc4e0e66d8f5d78421d4c"
+  },
+  {
+    "path": "ship-trade/zero-refund/after-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e9c8e2a822c3730c6bcf69f8d1c6af65641ce0b8604b2fc22ddedaa3854555a4"
+  },
+  {
+    "path": "ship-trade/zero-refund/before-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "76623e29d6bd0efca13480610886ac6f21be670333febff1662d1ee4eaef9579"
+  },
+  {
+    "path": "ship-trade/zero-refund/cold-resume-equipment.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e9c8e2a822c3730c6bcf69f8d1c6af65641ce0b8604b2fc22ddedaa3854555a4"
+  },
+  {
+    "path": "ship-trade/zero-refund/committed-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c9ebc311eb45a9991808f555fab330a008b4ed9f8ae05ca061ead433d58a49a8"
+  },
+  {
+    "path": "ship-trade/zero-refund/initial-review.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c9ebc311eb45a9991808f555fab330a008b4ed9f8ae05ca061ead433d58a49a8"
+  },
+  {
+    "path": "ship-trade/zero-refund/showroom.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "64d0123f59e2acc3574ba048f515fa2739dbc93d4e7a823e7824c204699e465e"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5f7c6f2c44cef77c5d87ab3cf9f28d7239590f0432ba57ba040424d61478d926"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "af4d479d86ee3928e197d903e0f3ba76c8b9f11307fe789bdf9e1ad2c01b415c"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bb4f927160eb597f14e33b49a39e54b16f94b8b5deccc4e0e66d8f5d78421d4c"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b8c55ddf3dc41e6db104bb9773a47d2cb0d251d3ad7ba7bd46e50220520f7814"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-4.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "eff7692cb16fd36a1d9267c13eba5f6898bd7a23d2f523aa395b73cf3959e0d6"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-5.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "a664a642a20c26fbc6a642fb7745a2960b94e6aabe12eaf5f9179367bb7d4179"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-6.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e90a82eed799f6583eb91fec94a58d24ad0b3158d11cd361cb89d52a372516ac"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-7.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "b1f9bb2075fea7babb1a976aa7ad172ba372abdae022d157593ab160f36a47db"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-8.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "1a96f2b66001c4a8f23c5bfc05d0bf5a8b61ad3b0c13e728766eabc01fcf5043"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-0-hull-9.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "291b851a40350ff821d7e6a04596d88e4e570ca7960249a25544e7b3e5e3ed03"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5bd1920f480dfe9566dc9abb96d205e4efdbac3c9601fdc8728cd3dd6792ee42"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e0e23b9af5b0ce1bf273066050a6f64883149a57eca0e54bfc3ad1ea592c330c"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5f07dafaf8d86de96e0e9d4ab761fd427d093c262eb93f76906f839b20142acd"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c5f17bc6ecd8f35d9b193c4e789e9384fa4c6387caa1daf7ac75b8264ee72ae3"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-4.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3431fe76a727f67ed10a1d39f518513d40d699ba305063d25353cfd70959f322"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-5.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2e07e96ef9b025f9778dca1f3d8aa18118b9bd54154eace66c9416cc098a71d5"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-6.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "32e502f690083008fa9f54e0c1955d54b8c361ffdc62237d13a4c51708826a01"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-7.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "14e070deec215620c7d04ce7504a365302189c3bb763d28bee33deb2a0ccc063"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-8.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3159cd43a2266d55006aecee7bf3d157656dad01e63261391ad89e9dc2661159"
+  },
+  {
+    "path": "showroom/ship-quote-clean/panel-1-hull-9.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "bbfb62ebbf6132ff6022e287389892cbd413e12abb56b718a50804f426fad5bd"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "610385dc46dd4f99dc06c64e9430652c154926a5238efb248e9fe6c1f0ce664f"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "af4d479d86ee3928e197d903e0f3ba76c8b9f11307fe789bdf9e1ad2c01b415c"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "596e2f3849478ab64e016841e78c6e830d767a0ed1bd7caf255d849cfe110a49"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "34b99ae6e2331c7c4410d27a8b5b9cffe4be7058751527a61454754a052eee67"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-4.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "18284a537c15321f9d1770fa75add0537cf9cb6ad8a375127e65e46118157841"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-5.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "80687f4555c546d40e8b843504bb3c5d44e573940c7e313c3eb70a2efa6d2c57"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-6.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "fc0784357c417ceb0b9cc33a416610e186bd0dc86964f96fa7816218f045010a"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-7.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "faa017d363fa216de8dc9843931aa60b262fa5fae4756ab028464409b89fd2be"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-8.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "6474b0ffefe918c7e799456747fa113fb4e0926a751f302514e8985eef81e269"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-0-hull-9.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "3906cea8104ea148e9fc84413e43da373efe44c5d328f5eb4c22c555cfd29b0f"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-0.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "f10304eef0dde19656028247902eeea4d0affd2da2b63186b2af3705426ce915"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-1.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "e0e23b9af5b0ce1bf273066050a6f64883149a57eca0e54bfc3ad1ea592c330c"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-2.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "938868aeb6827856ae73e00ffcbfcb7377016059ef9a7e78a2f2c049071fb8b0"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-3.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "042174db87c7754e65b2dc85d5217e4f109e2e42d330d6d159a2f8d85e364dcb"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-4.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "c7f00a17b914a0e1b015ca704d97ea461bf2315ea229a41d6c0abb1c4efc419a"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-5.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "073fa0551249fa730d7bbfa317157683109439c5e1dc244a70beb198fde0c625"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-6.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5f6511487af989d26ff6720dac3b43de7ec0cbf4cfb428149b07f4e8160a6e66"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-7.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "2dca0e7ec4b4f119331da9c77711dff3c698ad052c6008f6980efccb800c876d"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-8.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "5c93afcd174ce5a77fa146bd18979d5e6dea38cf833991ff913183b7b0ab1ab7"
+  },
+  {
+    "path": "showroom/ship-quote-debt/panel-1-hull-9.png",
+    "dimensions": [
+      160,
+      144
+    ],
+    "sha256": "52370c58c83919fb2fa5bff50fcaf23059537868b4d228b43a3f1711cfc4987d"
+  }
+]

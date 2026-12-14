@@ -1,0 +1,743 @@
+{
+  "audited_main": "0cf671be0039e02a9bec41dffc7ac3752ef7e2e0",
+  "entries": [
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/README.md",
+      "bytes": 10723,
+      "sha": "a76c58429edc62e0135e8cea89e9db7cd4102fc7",
+      "sha256": "b656577ff5bb46d7e4a0a5a2dc0921e24bd07c69a0df16d55e6deebe29ad83dd"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/AUDIT_REPORT.md",
+      "bytes": 19693,
+      "sha": "3c7a9e68a44e6355c20be872fd40f29eb8047eb4",
+      "sha256": "28eaadcac875884bd0da62bfeabf3ef105700d163b6e039e514b7fa1ffb37aed"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/audit_capture.py",
+      "bytes": 19579,
+      "sha": "5930dc63ae8eef153a403ad46cce6ebcc157a909",
+      "sha256": "de6ba7dd8455e99fb72b80c3ec520ae13ea3bdea3c8598530add8348cc4d5847"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/capture-manifest.json",
+      "bytes": 89089,
+      "sha": "fc31ed4d49034d438c54ca2c2dab21486418841a",
+      "sha256": "a3c47fecf5d3460a43aa0cc5e6e1b22e23e34cbd122a84eaace2bd9cf4c98c2d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/academy-help-native.png",
+      "bytes": 30750,
+      "sha": "2efe038b2f1ae2f1ea9ec21b7b778a77280d23ee",
+      "sha256": "c70c9ede20d90bd6fb5e7ccb7d10afe06b8941af2a3ed174fafb3cdffb001e75"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/achievement-browser-native.png",
+      "bytes": 17313,
+      "sha": "14563cc92a55ddde7032cca68d33b2eb5241feed",
+      "sha256": "a3a469254299e81dba71c82093138a024c6d59e93f38728a9ba9bb870c1b5b16"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/achievement-context-2x.png",
+      "bytes": 14619,
+      "sha": "6e188f248a05710fc56efe32f0ab7217c7735a80",
+      "sha256": "34f113e1e27a54fc698afd6a1283c487f2b1b4b69a89963142556120ea796900"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/achievement-context-native.png",
+      "bytes": 10121,
+      "sha": "5620e6deed9b99ad21ff532be46e9e98a79bc02a",
+      "sha256": "464f8afc482f099fb56e9e7d538cdd63e09695ded28bb8e7fb56f62736e25545"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/blank-name-2x.png",
+      "bytes": 11971,
+      "sha": "44359335f1c2f0cf95608dc0d6df4c178d3f8d7c",
+      "sha256": "b0a74d911d397384d0ebf16273ff4243ac8b9c79bd808be0cac6fa0104afccdf"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/blank-name-native.png",
+      "bytes": 7918,
+      "sha": "e65e72f27dab361c49784f447033c3d9c24f3436",
+      "sha256": "8b202f04989401ea28e30a9157ab96e7a4d3f4e2c9e33ef70cfb619b603f30cc"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/career-compositions-native.png",
+      "bytes": 41553,
+      "sha": "8840f56f37dcb31a8f7cbd96a6f61eb884fb89b5",
+      "sha256": "ed0133b000cb7a522861abddc5c2b56effe45c8791caa85184db3ff0f5036b87"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/endings-native.png",
+      "bytes": 34011,
+      "sha": "60e04e3a3161c1ac983197cf6c7aafa60bb76774",
+      "sha256": "3f03405f284da1f07ab8a578a0004bb2a45e74691467a851a2296a67a276fc3c"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/legacy-polish-2x.png",
+      "bytes": 31210,
+      "sha": "b93d0dc445917c18f4279a36082c63ff15af787a",
+      "sha256": "304631d2f771c551f34c9cfdc967a788f50d1a1e6036e45660f7f9aa222e7adb"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/legacy-polish-native.png",
+      "bytes": 21218,
+      "sha": "5f151d3fdb087a440334f1a3bad273a30e6a7194",
+      "sha256": "51f1c05fb1eb746d6e03353836b8d3da278d86f91e5f39761639441c94cfca81"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/opening-native.png",
+      "bytes": 24746,
+      "sha": "e7e309a7583b709d83158561982ce540ca42bac7",
+      "sha256": "b914288e9a90551b5fe54ab373c0375d12a4c7fdc14ba82ca621bd91a2702b0e"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/practice-native.png",
+      "bytes": 30513,
+      "sha": "b2983617ec3147f6cf611e051bcf5fcc01b44d65",
+      "sha256": "bacc26833e92cfeeee8d9f3430708712dbc1f5b5cc0ee1cc1c3b8f4faedcf99b"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/rankings-polish-2x.png",
+      "bytes": 21872,
+      "sha": "d2c75b9865899ca2d04ed9d1bf6890dcfebf6e91",
+      "sha256": "f879ecbd286595de811298c748a0789cc4e7a60ac47e736fefcfc3722a86a803"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/rankings-polish-native.png",
+      "bytes": 15048,
+      "sha": "237648a1d1a223f8bc45c87faa4bd6cebc30f58d",
+      "sha256": "170743f9f07fe717aeb72d4e32f607f63211555bf09dfdc4cc41cb999536fedd"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/setup-polish-2x.png",
+      "bytes": 27529,
+      "sha": "ce70e9cc2820fddd8b568509ac4793a5608430a2",
+      "sha256": "5d6a95b29a8a9144d380c5aa896224f1dd549529a53cfb54e9cc836a96b9216a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/comparisons/setup-polish-native.png",
+      "bytes": 19054,
+      "sha": "be6ff066e72b67a6eace5652d45e2d26cf8ba618",
+      "sha256": "6e218ee308795de80151ec6a09d38e3b99d6f4f31a1dfc1864a8cff4cd859de5"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/drafts/01-empty-captain-name.md",
+      "bytes": 2470,
+      "sha": "b255a745e6e8733c666d53edcfbf45c867191979",
+      "sha256": "fa122071b936e0aabd0d2296fafafd4388486e67d2ef61a2a83c70f9cee8c437"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/drafts/02-achievement-context.md",
+      "bytes": 2974,
+      "sha": "38191d182eadb2be2fe3ef5b2f632df299615f25",
+      "sha256": "8cae30dc6931a7dd7bcf90ca6705044470164a8d845420d610ebbfb16db53bf2"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/drafts/03-integrated-setup-polish.md",
+      "bytes": 3761,
+      "sha": "2d6993848fdcb8d6343f6c9d3cce2c5d548546af",
+      "sha256": "8425252074d9105728eecb7389dadfaa556d1312b7b713ad62c01da5e5bd9847"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/drafts/04-legacy-dispatch-polish.md",
+      "bytes": 3751,
+      "sha": "f601cd1d75fe82fe09417daaf8e8ddb2de68b3fe",
+      "sha256": "82f24d503959839a9f7f18770e41c1d5f6e5dc6c6bdb1b8431b726c5c45c961a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/drafts/05-ng-rankings-polish.md",
+      "bytes": 3544,
+      "sha": "d7cb99cbb6dd1c17340f7dd1a9fb638375241fb9",
+      "sha256": "cff674fc57dd7ae57c26e6e046a31283c70395a8d9f78796dd4576ec2427cc8d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/motion/summary.json",
+      "bytes": 1627,
+      "sha": "c70279be6d74524e270b22b9092758ab543ef442",
+      "sha256": "ae16ea1c93bbbe997c6bd5cacba95adb8e8a0b8ebb8f626af945a33d73780380"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/ng/defeat-ranking-summary.json",
+      "bytes": 560,
+      "sha": "c1f1da25e6ea793431c143aef8bf0b424a6484e6",
+      "sha256": "dc214aa5ff1456baa0c86d6fa33a7c47fd44e21de67f928ead12b9856b6b5582"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/ng_defeat_fixture.c",
+      "bytes": 1224,
+      "sha": "c202587ba02b59c306db01479685971bff84686d",
+      "sha256": "8ebfcf522780da09195799c2377d13a4acb93ab7ebcce4b8962f92c0e8c7d41a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/opening/generation.json",
+      "bytes": 217,
+      "sha": "a802eddc7b39975090c4c2bb733967e768167dfe",
+      "sha256": "33667a7d1ba0ac1a93bfd423f602f71f533c98871d3ce6a5702a2b74acbf7162"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/opening/summary.json",
+      "bytes": 3351,
+      "sha": "902256c93db3e028a42dbfc2473e1fa3e8ba5d2b",
+      "sha256": "7f2a5b2d5283c9d590c198e777211374895fb7fb722db3e9c508ab02b0d241bb"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/career/provenance.json",
+      "bytes": 911,
+      "sha": "1b3b3295534d0e00eed61bd95f24ae82db939c6c",
+      "sha256": "f039fe43d39dd600303631cd327e1f2794f9950b38760ed5eba5d00315ee4d11"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/audit-report.md",
+      "bytes": 11093,
+      "sha": "7c068d105cf89f784a3cd61127b6f54b41c911a2",
+      "sha256": "c9b0aea93da807895da20e29a07074486a02859e95b3b3ec55962a65a0753396"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/capture_bank_loan_limit.py",
+      "bytes": 1895,
+      "sha": "89fa2aa4545f5fd3d1981204ed2f74d093b01db2",
+      "sha256": "1453ad0a400d72ed0145384e7faf1fd5b394d7360a72d685c3fdb1f9bdcfdaf3"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/capture_final_states.py",
+      "bytes": 2642,
+      "sha": "1ae94878fa16dd6a66f80803749c34b1c12210a4",
+      "sha256": "c1627d33019ee3cc188ba513d8268332f0f1271915b485801b4d782aa1ce8103"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/capture_finance_service.py",
+      "bytes": 4458,
+      "sha": "0af6fb6e9756d337894c3fbbd8ca2b327ab2ed3c",
+      "sha256": "cba01aa63837ff2003665e65bf0cd4c74254dd50eed40866ea8bc05e3789cac6"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/final-states/summary.json",
+      "bytes": 14408,
+      "sha": "04282a44e47a64fe55c746ae1282f792fb875855",
+      "sha256": "c0c8abf7132130ada9c15a3383b3b7b9a5c7bce08adc43eedef82be981718534"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finance-service/bank-credit-cap/record.json",
+      "bytes": 2394,
+      "sha": "b96beaaab20a49d7c3239d5d095cd5039345faf7",
+      "sha256": "524ebad0f5adc5d3711da10b6bdd69c6a59267ecd2a8b1e2bda5c2002f0d794f"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finance-service/bank-loan-limit/record.json",
+      "bytes": 3886,
+      "sha": "766bab0d1898bcd5c1460c2b4964ad98c52489d4",
+      "sha256": "cd4ad3dd09d0bfa132684006239298638675921c2f2a3f63f5c4ad6876d7d706"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finance-service/bank-no-cash/record.json",
+      "bytes": 4066,
+      "sha": "20fddd46c9dd478a7651c115c8a88293a1235572",
+      "sha256": "ffd0ee42a7e58f81ed4c72f2b3a22b26fb0c94c50e49493fe3aa041588ca29c8"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finance-service/bank-no-debt/record.json",
+      "bytes": 9648,
+      "sha": "f3bbf0d1e89aa8bdefb2a1318633f42fbae6d118",
+      "sha256": "5d1028fb007ba0c6bc406ac4ae85dd823ee628e26e987b7bd62564a049246e39"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finance-service/summary.json",
+      "bytes": 70414,
+      "sha": "2c8c387d5cf2d92ea6022467e0e0b36a9c87bb1e",
+      "sha256": "52d0603375a22dcccd367ae36b853bec191361365920c993aa24c6f251ae3a32"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finding-01-bank-refusals.md",
+      "bytes": 3962,
+      "sha": "64d94ae54eec02215e974ca6c4f6e0091877fb6c",
+      "sha256": "42b19b70ca972e5c318c5701e91ba4f3134c0dd10b126cb4aa15c01aca9aa469"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finding-01-bank-refusals.png",
+      "bytes": 20257,
+      "sha": "8c7dbe445a2bca8e4481f1430c5a961cae5cb06a",
+      "sha256": "ba6908b986cb869e37507829d882bfc0734b55f8a2f0c1d96ea8c2f3ce3ec0bd"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finding-02-reserved-pod-cash.md",
+      "bytes": 2798,
+      "sha": "344dcd5f644a500454f007e047607fb69bdeacc1",
+      "sha256": "3bfb070f4271db62b960657a3e401abcc87848f56cf8ec2408f12c863cfb063a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finding-02-reserved-pod-cash.png",
+      "bytes": 9520,
+      "sha": "136175677fe20e1cbdc76f2cc7649435b68853d8",
+      "sha256": "18882e6029c5cf6a3882b1fb3be614dee700949e0ada2e2bb6728955a39d0a5e"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finding-03-market-footer.md",
+      "bytes": 3108,
+      "sha": "b990997281cd1895583956f85d20a30b687617c9",
+      "sha256": "4e66f172b7af93346f048ea2527384a750f96d86d0e63b8776794823a8984e6b"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/finding-03-market-footer.png",
+      "bytes": 15766,
+      "sha": "bb5c92c9c447e834712cd8596c5dd14875eae3d9",
+      "sha256": "70c38653cf7f83fb582ef3d06081e835de158803c34e7904259afbb2a24aa5f3"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/commerce/image-manifest.json",
+      "bytes": 85565,
+      "sha": "8aa23c86661939852d1508afed33da907a71ce90",
+      "sha256": "1043570d1a81e6b28f388ec1b096dd52462428ca81693b61c035250c50b1da65"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/achievement-context.png",
+      "bytes": 8716,
+      "sha": "d41c228dd261e095e4682a94d4ef1e3ad3856ce2",
+      "sha256": "aded18984b6cf80bcd89a77ec404456d287b7bcfd8c92c0cab3ee61c43991559"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/blank-name-integrated.png",
+      "bytes": 6512,
+      "sha": "79c7d7396a1626d63fc6108e1192c4cf568ac19a",
+      "sha256": "63f05adcfd275e082752fce7829a29422451e08a2cdf440b76a8c3d0f2dab624"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/blank-name-ordinary.png",
+      "bytes": 6512,
+      "sha": "79c7d7396a1626d63fc6108e1192c4cf568ac19a",
+      "sha256": "63f05adcfd275e082752fce7829a29422451e08a2cdf440b76a8c3d0f2dab624"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/blocked-offers-1.png",
+      "bytes": 24895,
+      "sha": "3c479541fa34e736657806718f37d8eaeca104b2",
+      "sha256": "dd44d61c7d06f16dd58b7d1562e7cc7cf1409c915dbd464571965851402d6f14"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/blocked-offers-2.png",
+      "bytes": 24771,
+      "sha": "c83d2aed678299c530b6c89164cfc124ca857326",
+      "sha256": "73860e5feb778fa503aafac96b537e09f64b861a995edf533ad3a17e5fc421c7"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/career-compositions.png",
+      "bytes": 41553,
+      "sha": "8840f56f37dcb31a8f7cbd96a6f61eb884fb89b5",
+      "sha256": "ed0133b000cb7a522861abddc5c2b56effe45c8791caa85184db3ff0f5036b87"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/current-menu-reference.png",
+      "bytes": 74859,
+      "sha": "b057ab44801bfe1ba9c264da37efd98f52f0af31",
+      "sha256": "66d4809327ec5f6f59cfee31e58eaaf8db0fd9669b4240c13198f07ab65b616c"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/empty-objectives.png",
+      "bytes": 15911,
+      "sha": "cfcdae69664f31b8d76bddc224546b6c120c84a0",
+      "sha256": "e964b1be02aaf28a29e065565e2c9b1268216ea8a73bf1067474e312e600f67b"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/manual-round-transition.png",
+      "bytes": 20089,
+      "sha": "dd1a3d78c912d3e49e74325fe9b922da4c91fb5b",
+      "sha256": "e0e1a2836554d98a660c5d84b76f8809a27ebd3f36ec954b38f50a1a24569840"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/ranking-loss.png",
+      "bytes": 5451,
+      "sha": "7b90c5474031468676d4b409e583760106b9b0fc",
+      "sha256": "8ad9b45bdf2ecacaed510d32278eea49ae87340d97becaece57b19d71c3abb19"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/evidence/story-offers.png",
+      "bytes": 25085,
+      "sha": "fe52bb1a50f0f41ace8d4f2598b42fafac5dbe02",
+      "sha256": "db82542b9f2551dd5ea4de202c48fc6b1229095a40fa0f9b8067665c7adc5d45"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/probe_empty_objectives.py",
+      "bytes": 3307,
+      "sha": "3d45ff5bec8e58830b4717afdb155cd023f38af6",
+      "sha256": "521a8a9337513aa767d32b60e3fafeaf7ff8f05d5fce6d4dceb0abf2bf2fb40d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/probe_shared_fonts.py",
+      "bytes": 5574,
+      "sha": "4236bff2534e10cbe305502903245a7628dce293",
+      "sha256": "4cd77734b36896481d24f1d84a397ed08f2ec127704894cdece74f45d8dbeb48"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/reports/blank-name.json",
+      "bytes": 3351,
+      "sha": "902256c93db3e028a42dbfc2473e1fa3e8ba5d2b",
+      "sha256": "7f2a5b2d5283c9d590c198e777211374895fb7fb722db3e9c508ab02b0d241bb"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/reports/blocked-offers.json",
+      "bytes": 6700,
+      "sha": "e13a237afbe54287a9fb1d3b98cb6e773fc0e342",
+      "sha256": "534e8f7e0242c0cbbf1ebc72f4a705ba180adde05cbef54fcefbddc3a18f0acc"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/reports/empty-objectives.json",
+      "bytes": 1353,
+      "sha": "eeabbda83fa21f18c93322e5cd5c605377696ec8",
+      "sha256": "ccd631070e5eedfd85ef5922f84959c54f3f05fc4a9765d238598a2b4ab8c48d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/reports/shared-font-cells.json.gz",
+      "bytes": 18504,
+      "sha": "d410ee28a24bcf82cdf2944ac1434a42886c2032",
+      "sha256": "9bc830a555925a78fdf98a8129ff76cf060a9e53b8cc678b2290922d9d118dd6"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/reports/shared-fonts.json",
+      "bytes": 38790,
+      "sha": "49fd1b965537d176506c9b3bb4111e2335bcc63e",
+      "sha256": "2753ca536ddb0faee0bdb4bbfc209935ab20e22232c017813d7ef5c519beb821"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/animation-index.json",
+      "bytes": 4233,
+      "sha": "1ac8798d610a778be80ded59e0106a38d755ebd2",
+      "sha256": "5ad3c21d64ec025828f2f2512e7d86df808a6dc5d045fd223321e75720f62edd"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/blocked-offers/manifest.json",
+      "bytes": 6700,
+      "sha": "e13a237afbe54287a9fb1d3b98cb6e773fc0e342",
+      "sha256": "534e8f7e0242c0cbbf1ebc72f4a705ba180adde05cbef54fcefbddc3a18f0acc"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/coverage-ledger.json",
+      "bytes": 15141,
+      "sha": "323a2d9d866f216c32a7bf28149e52e047ccf3c1",
+      "sha256": "96afe25578926da2b65b9b5dbe9efad0a7a100761bfca6a4ad382834e9f0c3ce"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/issue-drafts.json",
+      "bytes": 23151,
+      "sha": "63401a8f225abdc9f953c909a159c99e298cb0b1",
+      "sha256": "d93a909973f62e4e779dcb08265e3b587bbf309b02464fd75bf38ee2c93a49ac"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/arrival-advanced/handoff-contact-sheet.png",
+      "bytes": 28501,
+      "sha": "62b0fbe2e0fecbc288f4adc8cad1ee57acb654ac",
+      "sha256": "c3de9e4dfa7dfb8294776b1de6636bd20b76f04c9a5c351701859374236afa27"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/arrival-advanced/sequence.gif",
+      "bytes": 15265,
+      "sha": "567b41b2085fe459d51adda238125fb821c82abd",
+      "sha256": "0e94f024dc0bd6c029552512e76b070832991453319c62fd756dcb738f5be10a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/escape-pod-recovery/frame-006.png",
+      "bytes": 2633,
+      "sha": "67ad8a2bf2a5bfd8ea7596cf439739f714b68fe3",
+      "sha256": "9d2c92dce4a61f8df4173ebefb73c4654aafdcf96efe0a32b03dd946f989293e"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/escape-pod-recovery/sequence.gif",
+      "bytes": 11731,
+      "sha": "275c0da28ca6c15c0d22c80acf939fdfe47b3eb2",
+      "sha256": "e7a73a63784c15936734a8fd10320f5c0114ecd454a6f9e5e0d178c9e8d3242b"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/contact-sheet.png",
+      "bytes": 37915,
+      "sha": "e26209e328929dbc5abcd0398e4f2180b2d84c68",
+      "sha256": "39b0f6d71761f1f0684714d3765a2af1613504ab4a83971879b2e67005987968"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-000.png",
+      "bytes": 3614,
+      "sha": "e084bd41bec0eb1e42df7dd127745dea0178c924",
+      "sha256": "3e57d79c0954b77e46d7905b5f1580e4011c13d3d5bfad9c95a3ce7de2b67abf"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-001.png",
+      "bytes": 3614,
+      "sha": "e084bd41bec0eb1e42df7dd127745dea0178c924",
+      "sha256": "3e57d79c0954b77e46d7905b5f1580e4011c13d3d5bfad9c95a3ce7de2b67abf"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-002.png",
+      "bytes": 2864,
+      "sha": "5154c51ccad97cc527e1489f44aadb1729bf85f8",
+      "sha256": "3c646f8c9f0637fe244cb649f1612da79a5a78a90ea2208e510ec91e50107352"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-003.png",
+      "bytes": 1140,
+      "sha": "62314f726c61a1436e0b767fc6bfa964c365721b",
+      "sha256": "5255b3d7bede43c0468efc7294d9a01fe2f1bbac4911423bf046fba8291d43c9"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-004.png",
+      "bytes": 1053,
+      "sha": "284cbba6f139516cc9ae144fbbbade3981c99e78",
+      "sha256": "28484661f7b25375b0a5b3cba76803c90af898074c699c725afbc1273803f956"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-005.png",
+      "bytes": 1392,
+      "sha": "762316c0a95148ff7353b813245fdf21fc3f8898",
+      "sha256": "27a64e5647393e9a35f8105cc5e55a30d7acf5a60208edcb10d411d81824f015"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-006.png",
+      "bytes": 1682,
+      "sha": "fb0ef8b75dd1dea4e6fb06343ab077f46751b8de",
+      "sha256": "eacd2eb06a490afae64a9c3c5356e0d2c1503a940c42150692138efaa6914e3d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-007.png",
+      "bytes": 2036,
+      "sha": "e9041a9aa8d3cf01089183fdbfa3e786ddf39828",
+      "sha256": "05e381deec02415f32ae37c2f919c40ef446b95302ee4bca13ce1466e59ad452"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-008.png",
+      "bytes": 2829,
+      "sha": "5f9da4eac8f1efe711cfa5522044bb083c13b62a",
+      "sha256": "52a83861053a9b826726a324f1af28ab74ba9808d9e8b8696c8bf1c1c988376d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-009.png",
+      "bytes": 3449,
+      "sha": "10abca6c9d3f03738ef9d3baeea615bbad2d6949",
+      "sha256": "3a802aaf960e0f8a5235aab80d877d2d04b0743202523e899c55e625424da8d1"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-010.png",
+      "bytes": 3682,
+      "sha": "6164c9c39c7fb7cc3fc0b6fda04a87a460aa125c",
+      "sha256": "5a71594e84610144adf0f2f7d11c88a3d8a86725080f068eebec806d8dba1554"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-011.png",
+      "bytes": 3682,
+      "sha": "6164c9c39c7fb7cc3fc0b6fda04a87a460aa125c",
+      "sha256": "5a71594e84610144adf0f2f7d11c88a3d8a86725080f068eebec806d8dba1554"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/frame-012.png",
+      "bytes": 3682,
+      "sha": "6164c9c39c7fb7cc3fc0b6fda04a87a460aa125c",
+      "sha256": "5a71594e84610144adf0f2f7d11c88a3d8a86725080f068eebec806d8dba1554"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/sequence-timing.json",
+      "bytes": 297,
+      "sha": "f5194b921bc9de892a1ef219afa1c0f2a44d030d",
+      "sha256": "be473a0e6b69595c492e27e4492f1a24d11dcf4a23161624f4fbcb94336dbe67"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-attack/sequence.gif",
+      "bytes": 14577,
+      "sha": "2c931ca53e30a1558671a04c1088857edcfa8bb0",
+      "sha256": "065de2b1a8b0a02eaf368fa8c29f841cacebd5cfacace98f16abd53bf528cd75"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-wreck/contact-sheet.png",
+      "bytes": 35061,
+      "sha": "b9202bb75efceaf7f6327dd69e11be3d3dc3dea7",
+      "sha256": "b2f19eee274e296fd7ca5276572e075fd020d8724526715f584fd6e61a970da0"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/motion/manual-wreck/sequence.gif",
+      "bytes": 11172,
+      "sha": "bdec0d961da341f3bcf28b0fab1027776ed092eb",
+      "sha256": "24f4cbf81b6b4522b9e6538672917355d4ebb261cfe2feebc253c697d8da41c3"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/news/manifest.json",
+      "bytes": 16639,
+      "sha": "5b603c96e3a711b580396e6d72c7518ff0b8e674",
+      "sha256": "36efcdeddf0a9d9718c913e3bce5d5ad2032d46fdc65fc40be7371d2fede7027"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/news-catalog-assets/source-audit.json",
+      "bytes": 275,
+      "sha": "e09657c159bc4a0270196273efc1691dcecffe73",
+      "sha256": "a31c284524592b2e4abd91e96489a9a6a0d4b7768912c8a45b3eb7d9e0db3443"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/ports/all-eight-native.png",
+      "bytes": 31367,
+      "sha": "500c31e62f7bf5eb77d4a63f1629cf911cbcc004",
+      "sha256": "c63e5bd39cb88ef8461fbcb5642387f316f7976443cc56dcb33f1c195ab65c66"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/ports/manifest.json",
+      "bytes": 4856,
+      "sha": "25c45688604b58a1487efd991985af16bb7bc73e",
+      "sha256": "c243f7e9b9a25de997bb78921abd9e3a94e78a4a1193c9c5c798e77dceab6d88"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/quests/manifest.json",
+      "bytes": 1387,
+      "sha": "f418db6db992958480e4599016f56eb5ae87cdea",
+      "sha256": "5a24bdb84ec4460715b255ec93eae1983d4a1abbfa6ce7a9adbca2342ab16fb3"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/report.md",
+      "bytes": 16498,
+      "sha": "f42635a4f9c42d8aad7733f5f146e2e274378a8e",
+      "sha256": "5fb81a7d40aeb956dfce6e63f5d667c36911b043134053bb1806146583d138b5"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/sheets/blocked-offers-01.png",
+      "bytes": 24895,
+      "sha": "3c479541fa34e736657806718f37d8eaeca104b2",
+      "sha256": "dd44d61c7d06f16dd58b7d1562e7cc7cf1409c915dbd464571965851402d6f14"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/sheets/blocked-offers-02.png",
+      "bytes": 24771,
+      "sha": "c83d2aed678299c530b6c89164cfc124ca857326",
+      "sha256": "73860e5feb778fa503aafac96b537e09f64b861a995edf533ad3a17e5fc421c7"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/sheets/story-composition-01.png",
+      "bytes": 25085,
+      "sha": "fe52bb1a50f0f41ace8d4f2598b42fafac5dbe02",
+      "sha256": "db82542b9f2551dd5ea4de202c48fc6b1229095a40fa0f9b8067665c7adc5d45"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manifest.json",
+      "bytes": 1439,
+      "sha": "5efe70c2af2e0a1e9046e994f887e4c534e4e6fb",
+      "sha256": "a9417db114fef8d2cfc3c538911d6fd8b20d0497ee3cd7f7e0a9e57f7e4725ef"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/contact-sheet.png",
+      "bytes": 33214,
+      "sha": "15fe2f44a3ee4c51089d4a258115d86d58439477",
+      "sha256": "2eec1a5144a87e67856b5b1f3465c25b08c4bc3c11190453a5e291669a0b6026"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-000.png",
+      "bytes": 3687,
+      "sha": "13f52d80680c09f79521dedb46106a543a3843f9",
+      "sha256": "b3ed8e648c590ac244f99a98a5edbe6e29863dd52c4b26c78a5d175d3b9f658a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-001.png",
+      "bytes": 3687,
+      "sha": "13f52d80680c09f79521dedb46106a543a3843f9",
+      "sha256": "b3ed8e648c590ac244f99a98a5edbe6e29863dd52c4b26c78a5d175d3b9f658a"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-002.png",
+      "bytes": 2823,
+      "sha": "1c419d07e16b165d07d069a08a2911a34dbc92a4",
+      "sha256": "d5e5aa088f45479e16276d045f0f5139f2bd9cde4de5c25c08403c307a2c3bc8"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-003.png",
+      "bytes": 887,
+      "sha": "5d1501661e5ae57aa6406630ee10815c71dbaac0",
+      "sha256": "37ab4ef88404e8601ec67c38fe434cc047f4057307d78a96d18720a96b461660"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-004.png",
+      "bytes": 1251,
+      "sha": "82b15c9a32be0598730c8c96e2dcdc776a14eae0",
+      "sha256": "d06a71db90c935151173580978af892c167ad60b33f901351bc4e5eec531c4f7"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-005.png",
+      "bytes": 1392,
+      "sha": "762316c0a95148ff7353b813245fdf21fc3f8898",
+      "sha256": "27a64e5647393e9a35f8105cc5e55a30d7acf5a60208edcb10d411d81824f015"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-006.png",
+      "bytes": 1682,
+      "sha": "fb0ef8b75dd1dea4e6fb06343ab077f46751b8de",
+      "sha256": "eacd2eb06a490afae64a9c3c5356e0d2c1503a940c42150692138efaa6914e3d"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-007.png",
+      "bytes": 2076,
+      "sha": "328aaf12315cebd8be6e5d5dfa0b134d08c59411",
+      "sha256": "7d19abd3dc5e2a085bc21ed921ae6041495ccb8b2943293cd8d1c8b7250c7a50"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-008.png",
+      "bytes": 2870,
+      "sha": "113d71c7308cfd369618833187428e36edf40927",
+      "sha256": "2fd16691ac403664d39b45415c9fcd6b24c8fe3f5208d86ad1d2ea2583ec594f"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-009.png",
+      "bytes": 3743,
+      "sha": "e10b9bd0dbf074751f68e67dd5123f33a76273c3",
+      "sha256": "85d42cb1418d8e00525045f7ae8651c0cc472541363f87ac758bc02edfa724e8"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-010.png",
+      "bytes": 3743,
+      "sha": "e10b9bd0dbf074751f68e67dd5123f33a76273c3",
+      "sha256": "85d42cb1418d8e00525045f7ae8651c0cc472541363f87ac758bc02edfa724e8"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-011.png",
+      "bytes": 3743,
+      "sha": "e10b9bd0dbf074751f68e67dd5123f33a76273c3",
+      "sha256": "85d42cb1418d8e00525045f7ae8651c0cc472541363f87ac758bc02edfa724e8"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frame-012.png",
+      "bytes": 3743,
+      "sha": "e10b9bd0dbf074751f68e67dd5123f33a76273c3",
+      "sha256": "85d42cb1418d8e00525045f7ae8651c0cc472541363f87ac758bc02edfa724e8"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/frames.json",
+      "bytes": 68136,
+      "sha": "d8992f0d196e4f6d5f7bd95932c3caaaeb17a7cd",
+      "sha256": "ac65ee1e85f58df588a993d6915febea00cb5bf72915075a8005335caaef6fd9"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/sequence-timing.json",
+      "bytes": 311,
+      "sha": "732a43bcc18b02d689d6d250deaf566d1fc39771",
+      "sha256": "59f9249f235d0d9e4b2d84c6e789d0f798a8d7478eb4b9cee6485cfb68352e92"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-attack/sequence.gif",
+      "bytes": 11839,
+      "sha": "aa9dacf73ca47f71ad883ac08d09409eb00390a9",
+      "sha256": "ce88d597012f75c30464d3b1cc3874560fae1bb3e75128a763fce26ff0b41a64"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-wreck/contact-sheet.png",
+      "bytes": 32182,
+      "sha": "2a634b99ea1fbaf6241a56416dac78eb3e2e978c",
+      "sha256": "13577e32dbf83997e795f831bfe9897dd915e9a40684f06a6285017bc66365c4"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-wreck/frames.json",
+      "bytes": 66888,
+      "sha": "1a043659db1f4358b1feb655b773f16b70f1047d",
+      "sha256": "3ebb63f7009a67599130eacc46711fb31f8ffabc17e877c6402363230956331f"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-wreck/sequence-timing.json",
+      "bytes": 310,
+      "sha": "e0baec476187561b2fc4b318fc9e67e70f43f411",
+      "sha256": "0bb08553920e47d0e05581fc4182b83de862cec3d78b9465876604de9b1c8980"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/scenes/transitions/integrated/manual-wreck/sequence.gif",
+      "bytes": 10687,
+      "sha": "1d536129d26c6df1d87c2e85976f165170d8add3",
+      "sha256": "6313311199943d508669d281f893bf2c274c349f89bc62f1b15888a8f1eb438b"
+    }
+  ]
+}
