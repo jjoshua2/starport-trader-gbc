@@ -12,6 +12,7 @@ from emulator_service_test import (complete_map, dock_art, check_native_berth,
                                    check_ui_font, ui_font_bytes, check_fire,
                                    dock_fire_state)
 from emulator_interrupted_save import cartridge
+from emulator_latency_test import market_ready
 
 
 def fixture(rom, planner, path, name):
@@ -74,7 +75,9 @@ def native_port(rom,planner,path,tech,out):
             check_heading(p)
         press(p,"down")
         assert complete_map(p)==first
-        press(p,"left");assert screen_lines(p)[17]=="B: Back"
+        press(p,"left")
+        rows=screen_lines(p)
+        assert market_ready(rows),rows
         press(p,"b")
         press(p,"right");assert screen_lines(p)[2]=="GALAXY MAP SEL: View"
         press(p,"b");assert dock_art(p,7)==art
@@ -201,7 +204,8 @@ def governments(rom,planner,path,out):
                 p.tick(1,render=True)
                 p.screen.image.save(out/f"government-motif-{motif}-tech-{tech}.png")
                 press(p,"left",settle=60)
-                assert screen_lines(p)[17]=="B: Back"
+                rows=screen_lines(p)
+                assert market_ready(rows),rows
                 press(p,"b",settle=60)
                 assert dock_art(p,7)==art
                 check_plaque(p,tech,motif)
