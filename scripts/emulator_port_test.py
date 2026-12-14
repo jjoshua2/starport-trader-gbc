@@ -276,7 +276,10 @@ def check_port_report(emulator):
     assert "COMBAT OPTIONS" in settings and ">Preset: Balanced" in settings and " Hull stop: 35%".strip() in settings,settings
     press(emulator,"select")
     lesson=screen_lines(emulator)
-    assert "4. AUTO COMBAT" in lesson and "Hold RIGHT: Fast" in lesson and "Release: set speed" in lesson and "B/other key: stop" in lesson,lesson
+    assert lesson[2] == "4. AUTO COMBAT",lesson
+    assert lesson[11:16] == ["Hold Right: Fast", "Release restores",
+                             "the chosen speed.", "New other key:",
+                             "Stop; no action."],lesson
     press(emulator,"b")
     assert screen_lines(emulator)==settings
     assert [raw(emulator,i) for i in range(4)]==before_help,"Reading help changed SRAM"
