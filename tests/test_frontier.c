@@ -92,10 +92,16 @@ static void relief(void){
     for(i=0;i<3u;i++)assert(st_front_trade(&g,ST_GOOD_FOOD,0u)==F_OK);
     assert(credits-g.credits==3u*price);
     act(F_SITE);
+    /* Arrive on jump seven. An invalid choice must leave the ferry
+     * available, and a rescue on the eighth must still allow a clear. */
+    fly(F_HAVEN);fly(F_VALE);fly(F_CAIRN);fly(F_HAVEN);fly(F_VALE);
     fly(F_EMBER);
+    assert(f.turns==1u && !f.ember);
     bays=st_game_cargo_bays(&g);
     assert(st_front_act(&g,F_ALT)==F_LOCKED);
+    assert(f.turns==1u && !f.ember);
     act(F_SITE);
+    assert(f.stage==F_CUT && !f.loss && f.ember==F_RESCUE && !f.turns);
     assert(f.here==F_CAIRN && st_game_cargo_bays(&g)==bays-4);
     assert(st_front_act(&g,F_SITE)==F_NEED);
     fly(F_HAVEN);assert(st_game_cargo_bays(&g)==bays);

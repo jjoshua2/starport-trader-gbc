@@ -306,12 +306,13 @@ static uint8_t evacuate(STGame *g,uint8_t act){
     if(act==F_SPECIAL && !st_game_has_gadget(g,F_CRADLE))return F_SLOT;
     if(act!=F_ALT && st_game_hold(g)+seats>st_game_cargo_bays(g))return F_SPACE;
     if(act==F_ALT && f->charter==F_LIFE)return F_LOCKED;
-    /* Last departure is atomic: no checkpoint can dock at a lost port. */
+    /* Resolve Ember at departure, before the last ferry ticks the loss
+     * clock. A rejected route must leave the settlement available. */
+    f->ember=act==F_ALT?F_SALVAGE:F_RESCUE;
     rc=st_front_fly(g,F_CAIRN);
-    if(rc)return rc;
-    f->turns=0u;
-    if(act==F_ALT){f->ember=F_SALVAGE;pay(g,450u);support(f,F_LEAGUE);}
-    else{f->ember=F_RESCUE;f->passengers=seats;}
+    if(rc){f->ember=0u;return rc;}
+    if(act==F_ALT){pay(g,450u);support(f,F_LEAGUE);}
+    else f->passengers=seats;
     return F_OK;
 }
 static uint8_t at_vale(STGame *g,uint8_t act){
