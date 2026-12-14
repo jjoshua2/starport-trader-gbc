@@ -16,6 +16,7 @@ enum { ART_MANTIS, ART_MONSTER, ART_DRAGONFLY, ART_SCARAB, ART_MARIE, ART_CAPTAI
 #include "hangar.h"
 #include "main_screen.h"
 #include "condition_gauge.h"
+#include "ui_colors.h"
 
 #define SHIP_TILES ST_FLIGHT_SHIP_TILES
 #define OBJECT_TILE 224u
@@ -164,13 +165,13 @@ void st_cinematic_clear(void) __banked {
         /* Both banks must show a blank tile before retiring the mural's
          * bank selection. Changing attributes first reinterprets the old
          * picture IDs as ASCII, visibly flashing rows of font glyphs.
-         * The departing scene releases BG1; the next owner reloads it. */
+         * The next screen clears or replaces its attributes once; a
+         * second clear here would delay full-scene Continue by a frame. */
         VBK_REG=VBK_ATTRIBUTES;
         set_bkg_data(0u,1u,blank);
         VBK_REG=VBK_TILES;
         fill_bkg_rect(0u,0u,20u,mural_rows,0u);
-        fill_bkg_rect_attributes(0, 0, 20, mural_rows, 0);
-        VBK_REG=VBK_TILES;
+        st_ui_colors_claim();
         mural_rows = 0;
     }
     scene = CINE_NONE;

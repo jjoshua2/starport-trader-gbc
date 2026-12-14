@@ -19,6 +19,10 @@ The new consecutive-frame regression fails on the audited baseline at manual
 attack frame 2. The ordinary patched ROM passes eight normal/reduced-motion,
 shield/weapon, wreck, rescue and defeat cases; the continuous-combat suite and
 interaction budgets also pass, including the existing 14/30/45-frame cadence.
+Cleanup delegates the attribute reset to the destination screen after blanking
+the old map. This avoids erasing the same attributes twice: all eight landed
+ports retain the existing 12-frame cold-Continue gate in the loading-only
+all-art review build. Its 32 legal port/government samples also pass.
 An actual arrival-to-contact sequence passes 81 consecutive frames with
 unchanged four-bank SRAM. CI repeats the focused regression on the ordinary
 cartridge and both integrated clocks, retaining native sequences and ROM hashes.
