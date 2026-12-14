@@ -41,7 +41,7 @@ No production code changed during this audit. The evidence branch contains repor
 | ng-rankings | NG+ records lack Classic hierarchy; an actual loss uses neutral information styling instead of the established loss style | Visual / outcome consistency |
 | moon-offer | Moon-sale screen retains the older generic event header, cropped illustration and unused lower space | Visual improvement |
 
-Individual GitHub issues carry the reproduction and acceptance criteria. The issue index is added after filing; the evidence commit remains immutable.
+All twelve findings are filed as [issues #523–534](issue-index.md). Each issue carries its reproduction, source anchors, native evidence and acceptance criteria. The evidence commit remains immutable; [the machine-readable issue index](issue-index.json) records the mapping.
 
 ## Coverage
 

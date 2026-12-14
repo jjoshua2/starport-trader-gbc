@@ -1,0 +1,126 @@
+{
+  "audited_main": "0cf671be0039e02a9bec41dffc7ac3752ef7e2e0",
+  "evidence_commit": "9c4905bcf07a4597581ed776d7b0c3504c0b4160",
+  "issues": [
+    {
+      "key": "cinematic-transitions",
+      "number": 523,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/523",
+      "title": "[UI] Stop artwork flashing as text during manual combat and scene transitions",
+      "priority": "P2",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "quest-availability",
+      "number": 524,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/524",
+      "title": "[UI] Show actual blockers and suppress Accept for the eight remaining unavailable campaign offers",
+      "priority": "P2",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "bank-feedback",
+      "number": 525,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/525",
+      "title": "[UI] Bank: explain the actual blocked loan or repayment action",
+      "priority": "P2",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "pod-reserve",
+      "number": 526,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/526",
+      "title": "[UI] Coverage: show spendable cash when fee reserves block a pod purchase",
+      "priority": "P2",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "blank-name",
+      "number": 527,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/527",
+      "title": "[UI] Explain or disable Accept for an empty custom captain name",
+      "priority": "P3",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "achievement-context",
+      "number": 528,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/528",
+      "title": "[UI] Distinguish the profile-only achievement view from an absent career",
+      "priority": "P3",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "market-footer",
+      "number": 529,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/529",
+      "title": "[UI] Market Buy/Sell: use the same circular action footer as Profit and Quantity",
+      "priority": "P3",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "key": "empty-objectives",
+      "number": 530,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/530",
+      "title": "[UI] Give empty objectives a useful state and remove dead-end tracking hints",
+      "priority": "P3",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "key": "integrated-setup",
+      "number": 531,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/531",
+      "title": "[UI] Bring integrated commander setup and unused-points confirmation up to the current visual standard",
+      "priority": "P3",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "key": "legacy-dispatch",
+      "number": 532,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/532",
+      "title": "[UI] Give Legacy dispatch an authored contract layout and clearer information hierarchy",
+      "priority": "P3",
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "key": "ng-rankings",
+      "number": 533,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/533",
+      "title": "[UI] Align NG+ ranking headings, record hierarchy and loss styling with current career records",
+      "priority": "P3",
+      "labels": [
+        "bug"
+      ]
+    },
+    {
+      "key": "moon-offer",
+      "number": 534,
+      "url": "https://github.com/jjoshua2/starport-trader-gbc/issues/534",
+      "title": "[UI] Bring the Moon-sale offer into the current planetary story composition",
+      "priority": "P3",
+      "labels": [
+        "enhancement"
+      ]
+    }
+  ]
+}

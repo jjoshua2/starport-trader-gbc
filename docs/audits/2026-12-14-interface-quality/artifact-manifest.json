@@ -3,9 +3,9 @@
   "entries": [
     {
       "path": "docs/audits/2026-12-14-interface-quality/README.md",
-      "bytes": 10723,
-      "sha": "a76c58429edc62e0135e8cea89e9db7cd4102fc7",
-      "sha256": "b656577ff5bb46d7e4a0a5a2dc0921e24bd07c69a0df16d55e6deebe29ad83dd"
+      "bytes": 10849,
+      "sha": "e19e308d1bf4f57f04f52b2d472e034d8fd6b76e",
+      "sha256": "aa2eb9789e5f7e3ab71ca07070f912dc7bcdb81bd665053b4b71ebf154915692"
     },
     {
       "path": "docs/audits/2026-12-14-interface-quality/career/AUDIT_REPORT.md",
@@ -354,6 +354,18 @@
       "bytes": 25085,
       "sha": "fe52bb1a50f0f41ace8d4f2598b42fafac5dbe02",
       "sha256": "db82542b9f2551dd5ea4de202c48fc6b1229095a40fa0f9b8067665c7adc5d45"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/issue-index.json",
+      "bytes": 3827,
+      "sha": "e16f4bd24ddd550403a47057d8fabb10eef90734",
+      "sha256": "a1309eb9a7e50e659c59c17abf20b38f59b228592c4b0c330a340a2420bd09fb"
+    },
+    {
+      "path": "docs/audits/2026-12-14-interface-quality/issue-index.md",
+      "bytes": 2422,
+      "sha": "8ed1e766838bace5cb92d5a7f145678850075c04",
+      "sha256": "9f4fcef802c97c438bdcfb9ace517b5563d5c6dcce90adadf732da66772dabd0"
     },
     {
       "path": "docs/audits/2026-12-14-interface-quality/probe_empty_objectives.py",
