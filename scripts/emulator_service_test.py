@@ -267,7 +267,8 @@ def check_smart_service(rom,planner):
             press(p,"b")
             press(p,"b")
             press(p,"right")
-            assert screen_lines(p)[14]!="NO ROUTES IN RANGE"
+            rows=screen_lines(p)
+            assert rows[17]=="A: Warp B: Back" and rows[15].startswith(("Fuel:","Wormhole:")),rows
             print("PASS: auto arrival buys minimum departure fuel and preserves eight cargo units of trading cash")
         finally:p.stop(save=False)
 
