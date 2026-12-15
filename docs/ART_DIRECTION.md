@@ -137,7 +137,7 @@ Use the same native filled circular keycaps and navy/ivory action footer on Flig
 including the intended typography, alignment, action availability and evidence
 for every ordinary family and integrated-only layout. The historical visual
 pass is not an exhaustive text/control audit. The full-size ordinary cartridge
-has 43 page IDs; integrated has 48. Nested compositions, overlays, hulls and
+has 43 page IDs. The integrated cartridge has 51. Nested compositions, overlays, hulls and
 repeated story/lesson states do not inflate those counts.
 
 Navigator selection says **Route**, while the following confirmation uses

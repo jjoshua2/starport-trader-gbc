@@ -2,6 +2,14 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Frontier result controls and inventory (#550–551)
+
+Settled Frontier results show Start for the New Game+ chooser and the shared
+A Rankings / B Title footer. Emulator checks cover live and reloaded results,
+returning from the chooser and preserving all four save banks. The coverage
+inventory now includes the career chooser, charter browser and six-tab
+terminal. The host tests check all 43 ordinary and 51 integrated page IDs.
+
 ## Controller audit (#538–548)
 
 The dock shows its Market and Galaxy shortcuts on day zero. Captain
@@ -66,9 +74,7 @@ atlas and benchmark images are regression evidence only.
 ## Interface audit follow-ups (#524–534)
 
 The remaining audit findings now use the same native font, action and message
-contracts as the newer screens. The page inventory in `SCREEN_COVERAGE.md` has
-been reconciled with these layouts; its 43 ordinary / 48 integrated page counts
-are unchanged.
+contracts as the newer screens. The pre-Frontier layouts are recorded in `SCREEN_COVERAGE.md`.
 
 - **Offers and Moon (#524, #534):** the displayed Accept state shares the real
   transaction's spendable-credit, cargo-bay and equipment-slot requirements.

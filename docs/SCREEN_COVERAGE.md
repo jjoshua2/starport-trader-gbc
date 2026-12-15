@@ -1,16 +1,16 @@
 # Native screen and control coverage
 
-This is the source, interaction and evidence inventory for the ordinary full-size
-cartridge and the integrated `ACHIEVEMENT_REVIEW=1` cartridge. It supersedes the
-historical **53-family visual pass**. That pass counted compositions at an older
-revision; it did not prove that every current text, action or save state had been
-audited. There is no percentage-of-screens acceptance claim here.
+The player cartridge combines Classic and optional New Game+ with Frontier.
+The ordinary configuration remains a regression reference. This inventory maps
+controller pages to their layouts, controls and evidence. The historical
+53-family visual pass counted compositions at an earlier revision.
 
-The current ordinary production configuration has **43 controller page IDs**;
-the integrated configuration adds **five**, for **48**. The 42 ordinary IDs in
-[`main_screen.h`](../src/main_screen.h), plus `PAGE_MOON_FINALE=47` in
-[`main.c`](../src/main.c)/[`main_render.c`](../src/main_render.c), give the ordinary
-count. The five `ST_ACHIEVEMENT_REVIEW` definitions give the integrated increment.
+The ordinary configuration has **43 controller page IDs**. The integrated
+cartridge has **51**. The ordinary set consists of 42 IDs in
+[`main_screen.h`](../src/main_screen.h) plus `PAGE_MOON_FINALE=47`.
+Integration adds five progression pages in that header and three pages in
+[`frontier_ui.h`](../src/frontier_ui.h). Run `make test` to compare the
+crosswalk with the controller definitions.
 The gaps in the numeric IDs are not screens. Modal browsers, loading, notices,
 illustrations and alternate panels are listed below under their real owners,
 not counted as extra controller pages. Hulls, portraits, eight port technologies,
@@ -19,8 +19,8 @@ quest stories, repeated lesson stages and selection states are variants.
 This inventory incorporates the focused fixes through [#520](https://github.com/jjoshua2/starport-trader-gbc/pull/520)
 (base `0f3a1d43a9e0c0023cb25fddcec09ed5a4584c91`), the Navigator and Academy
 reconciliation in #473/#475, the Local save-warning contrast fix #521, and the
-interface audit follow-ups #523–534. The new focused native gates are listed as
-CINEMATIC, COMMERCE_UI and CAREER_UI below.
+interface audit follow-ups #523–534. FRONTIER covers the expansion in #536
+and its controller updates through #550–551.
 A file reference establishes ownership; a test reference establishes only the
 states that test exercises. **The final candidate's source SHA, ROM hash, clock
 profile, captures and successful run must agree.** Historical screenshots or a
@@ -31,7 +31,7 @@ source audit are not substitutes for that record.
 These groups cover every page definition exactly once. A family can own more
 than one page, and one page can contain several nested compositions.
 
-| Area | Ordinary controller IDs and names (`PAGE_` prefix) | Count |
+| Area | Controller IDs and names (`PAGE_` prefix) | Count |
 | --- | --- | ---: |
 | Opening / identity | 0 TITLE; 13 SETUP; 20 RESTART; 39 NAME; 41 SLOT_SELECT | 5 |
 | Port / objectives | 1 HUB; 30 PORT_REPORT; 33 SPECIAL; 34 QUEST_LOG; 35 NEWS; 46 TRACK | 6 |
@@ -43,8 +43,9 @@ than one page, and one page can contain several nested compositions.
 | Career / results | 15 ENDING; 17 CAREER; 18 RETIRE; 19 RANKINGS; 40 STATS; 47 MOON_FINALE; 53 LIFETIME; 54 RESULT_UNSAVED; 55 RESULT_DISCARD | 9 |
 | Settings / teaching | 31 FLIGHT_HELP; 38 FLIGHT_OPTIONS | 2 |
 | **Ordinary total** | | **43** |
-| **Integrated-only pages** | 48 LEGACY; 49 NG_RANKINGS; 50 BONUS_CONFIRM; 51 CHALLENGE_CONFIRM; 52 LEVEL_GUIDE | **5** |
-| **Integrated total** | Ordinary pages plus integrated-only pages | **48** |
+| Integrated progression | 48 LEGACY; 49 NG_RANKINGS; 50 BONUS_CONFIRM; 51 CHALLENGE_CONFIRM; 52 LEVEL_GUIDE | **5** |
+| Integrated Frontier | 56 FRONTIER; 57 CHARTERS; 58 NEW_GAME | 3 |
+| **Integrated total** | Ordinary pages plus both integrated groups | **51** |
 
 Non-page ownership is explicit: `st_main_title_menu` selects the Career Menu;
 `captain_name_ui.c` selects generated/custom names; `st_main_map_local` and
@@ -91,10 +92,10 @@ last section. `main.c` owns page input unless another controller is named.
 | Family / pages and renderer owner | Presentation and nested layouts | Action, unavailable, empty and confirmation semantics | Evidence |
 | --- | --- | --- | --- |
 | Illustrated title / Career Menu — TITLE; `title_art.c`, `main_render.c` | ART splash: native logo/prompt and selected SLOT. D20 Career Menu: medium heading, thin shortcut grid, full 20-cell captain name, slot/status on distinct rows, inset controls and literal uppercase shortcuts. Save-unreadable text is a danger state, not a blank slot. | Splash A/Start starts, resumes or opens the result according to slot status; Select opens the menu. Menu A resumes/views only a valid saved state; Start requests new, Select setup, Up slots, Down records, Right How to play, B sound, Left splash. Empty/failed resume must not retain a stale captain name. Replacement still requires its separate confirmation. | OPEN; TITLE |
-| Commander allocation — SETUP; `commander_setup.c` | D20+C; ordinary sunrise/helmet art with thin skills, fixed gauges, name below art, explicit unspent/ready status. Integrated setup uses its compact commissioning deck, full-width name, ten-segment skill gauges, explicit used/max/remaining points, and rule/level/help rows. | Up/Down selects, Left/Right edits, Select opens name or integrated level guide. Ordinary A launch hint absent until all 20 points assigned. Integrated requires at least 20 and routes optional unused points/scenarios through Review. B wins cancellation chords; Start cannot accept an unused-points/challenge confirmation. | OPEN; SETUP; NG |
+| Commander allocation — SETUP; `commander_setup.c` | D20+C; ordinary sunrise/helmet art with thin skills, fixed gauges, name below art, explicit unspent/ready status. Integrated setup uses its compact commissioning deck, full-width name, ten-segment skill gauges, explicit used/max/remaining points, and rule/level/help rows. | Up/Down selects, Left/Right edits, Select opens name, integrated level guide or charter details on the applicable row. Ordinary A launch hint absent until all 20 points assigned. Integrated requires at least 20 and routes optional unused points/scenarios through Review. B wins cancellation chords; Start cannot accept an unused-points/challenge confirmation. | OPEN; SETUP; NG |
 | Captain registry / custom editor — NAME; `captain_name_ui.c` | D20+C, medium title. Generated mode has two five-name columns with distinct active-column/retained-choice accents and a centered preview. Custom mode has a 20-character line, caret and thin literal direction hints. Duplicate and empty-name warnings are explicit text/red. | A Accept, B Back from generated mode; Select Custom, Start Refresh. Custom Left/Right caret, Up/Down character, A Accept/B Cancel. Empty A explains NAME REQUIRED; editing clears that warning. Duplicate validation and cancellation preserve the existing draft/career rules. | OPEN; SETUP |
 | Four-career selector — SLOT_SELECT; `career_ui.c::st_draw_save_slots` | D20+C; centered medium heading; four three-row entries, full names and Day, distinct slot colors plus cursor/status text. | A Select changes selected player; B Back cancels. EMPTY, ACTIVE, RESULT and unreadable slot states remain distinguishable before resume/replacement. Selecting a slot is intentional persisted metadata, not a claim that all title browsing is zero-write. | OPEN; TITLE |
-| Replace career — RESTART; `console_art.c::st_draw_replacement` | D20+C; registry art, centered medium title, inset warning, red irreversible text; rankings-kept line remains visible. | A Confirm (existing Start alias retained), B Cancel with Back priority. Old career/rankings persist until the replacement's first durable checkpoint; this page itself is not proof of publication. | SETUP; INITIAL |
+| Replace career — RESTART; `console_art.c::st_draw_replacement` | D20+C; registry art, centered medium title, inset warning, red irreversible text; rankings-kept line remains visible. New Game+ identifies the level and charter when selected. | A Confirm (existing Start alias retained), B Cancel with Back priority. Old career/rankings persist until the replacement's first durable checkpoint; this page itself is not proof of publication. | SETUP; INITIAL |
 | Galaxy creation — no page of its own; `genesis.c`, new-career path | ART; observatory/spiral with thin `Creating galaxy...` caption, no action footer. | Transient constructor; no early gameplay or false successful-save presentation. Failed first checkpoint goes to the initial retry overlay, not to the port. | OPEN `02-generating.png`; INITIAL |
 
 ### Port, newspaper and objectives
@@ -102,7 +103,7 @@ last section. `main.c` owns page input unless another controller is named.
 | Family / pages and renderer owner | Presentation and nested layouts | Action, unavailable, empty and confirmation semantics | Evidence |
 | --- | --- | --- | --- |
 | Landed hub / arrival — HUB and arrival flag; `service_ui.c`, `hub_*`, `cinematic.c`, `arrival*` | ART; eight technology scenes, owned hull/nameplate, medium world/footer anchors, thin actual Day/Cargo/credits and condition gauges. B Local and hold-Start Title are integrated scene hints. Arrival uses its own caption/skip legend. | Six destinations, Up/Down+A, Left Market, Right Galaxy, B Local, Select Report. Tap Start saves; landed hold Start saves once then Title. Arrival can be skipped, not purchased; reduced motion preserves state. Bounty/maintenance notices are transient results, not additional screens or mandatory dismissals. | PORT; BOUNTY; OPEN `03-arrival.png`, `05-hub.png` |
-| Port Report — PORT_REPORT; `port_ui.c` | D20+C; medium report/world identity, thin public government/tech/resource/status and activity descriptions, aligned counts, crest/gauges. Notices and debt have explicit priority/rows. | A Special only if an inspectable local event exists; that inspection remains allowed when its eventual Accept is blocked. Left Personnel, Right Quest Log, Up options, Down newspaper, B Back. Public risk/market-ban text is not a hidden remote-price forecast. | PORT; CAMPAIGN; SERVICE |
+| Port Report — PORT_REPORT; `port_ui.c` | D20+C; medium report/world identity, thin public government/tech/resource/status and activity descriptions, aligned counts, crest/gauges. Notices and debt have explicit priority/rows. | A Special only if an inspectable local event exists; that inspection remains allowed when its eventual Accept is blocked. Left Personnel, Right Quest Log, Up options, Select News, B Back. With a charter, Down opens Frontier. Public risk/market-ban text is not a hidden remote-price forecast. | PORT; CAMPAIGN; SERVICE |
 | Newspaper cover / paid pages — NEWS; `news_ui.c`, `news.c` input | D20+C with paper exception: dark ink on cream, centered medium masthead and medium paid headline rows; thin cover price/body and neutral navy/ivory footer. Word-wrapped 20-cell text, art/pagination retained. | Unpaid cover A Buy only with actual spendable credits, B Cancel; blocked cost visible immediately. Paid pages A Next/Close, B Back; previous-page shortcut where present. Paid rereading is free until travel. Integrated Select dispatch appears only when available. | NEWS; SERVICE `news-below/entry.png`, `news-paid/reread.png`; LEGACY |
 | Campaign detail / outcomes — SPECIAL; `campaign_ui.c`, `event_art.c`, scene catalog/art renderers | N18 or catalog-owned production 20-cell scene, medium title/thin narrative; C keeps scene palette. Full original offer/reward text, actual warnings and outcome art are states, not 35 extra families. | A Accept only while the displayed offer is actionable; B Back. Completed/no-event details have no A. Shared preflights cover Morgan laser/free weapon slot, Jarek/spare berth, Wild/compatible berth/reactor/beam laser, medicine/free bays, Moon/skill/record/sealed cargo/tribble spendable credits, reactor/15 bays, compactor/gadget slot and Lightning/shield slot. Port Report inspection remains valid; rejected A still explains refusal without consuming/spending/saving. The Moon sale now uses the same catalog-owned art/title/narrative/footer layout as other offers; its ending commit flow is unchanged. | QUEST_ART; CAMPAIGN |
 | Quest Log — QUEST_LOG; `quest_log_ui.c`, `quest_navigation.c` | D20+C with packed canonical thin text; medium title, four three-row illustrated cards/page. Titles/details retain full text in card spans; left distance/HERE, separate TRACKED label, deadline colors, page/count and compact R:Map. Empty logs use the native search emblem and exploration/news guidance without a fake card or page counter. | Up/Down selects/pages; A Track/Untrack only for a revealed objective; Select opens the destination picker only when a disclosed target or tracked world exists; Right map only for selected reachable target; B caller. Empty/undisclosed cards have no unavailable A/Right/move/track hint. Same-world objectives keep distinct identities; selecting another card does not silently untrack the first. Navigator temporary visit returns to the same card/page. | QUEST; IDENTITY; QUEST_NAV |
@@ -166,8 +167,20 @@ The ordinary cartridge does not expose these pages/controllers. Ordinary-family
 variants above (bonus setup, Explore, legacy newspaper/quest entry, result notice)
 are not counted again as new ordinary pages.
 
+**Relay layout.** `frontier_draw.c` uses thin BG0 text on the 20×18 grid.
+Palette 1 marks headings, 2 information, 3 success, 4 selection or caution
+and 5 danger. `frontier_art.c` places the banner in rows 1–3 with BG1 tiles
+0–59 and palette 6. Row 17 uses shared A/B keycaps on palette 7.
+`frontier_ui.c` owns input for the three new pages. The result reuses ENDING.
+
 | Family / owner | Presentation | Action / state contract | Evidence |
 | --- | --- | --- | --- |
+| Career choice — NEW_GAME; `new_game` | Relay layout with two labeled paths, a cursor and the selected banner. Classic shows 20 points. New Game+ lists bonus points, challenges and optional Frontier. | Only a prior Utopia win in this slot opens the chooser. New Game+ starts highlighted. D-pad toggles, A or Start enters setup, B returns to the caller. Browsing preserves the saved career. | FRONTIER |
+| Charter inspection — CHARTERS; `setup` | Relay layout with an indexed charter, availability or unlock requirement, objective, rules, reward and earned best score. | Select on the New Game+ Frontier row with standard rules. Browse all four with the D-pad. Only eligible charters show A Accept. B returns without changing the draft. | FRONTIER |
+| Frontier terminal — FRONTIER; `st_front_draw` | Relay layout. Mission, Map, Market, Jobs, Yard and News share a header. Row 16 shows adjacent tabs and position when available. Confirmations replace that row and use A Confirm / B Cancel. | In the sector, Left/Right changes tabs and Up/Down browses choices. B returns to Mission, then Map. In home space B returns to the caller. A duel hides tab navigation and the B shortcut. A follows the displayed action. Blocked actions omit A. | FRONTIER |
+| Sector map and market within FRONTIER | Map draws BG1 tiles 60–139 in rows 4–7 on palette 6 with separate location and target markers. Market reuses 60–75 on palette 0 for the selected cargo portrait. | Hazardous jumps disclose the risk before confirmation. Market Select toggles buy/sell. Tap Start for quantity, hold for save and exit. In quantity, Select switches Max/1 and B cancels. Sealed goods stay protected. | FRONTIER |
+| Jobs, Yard and News within FRONTIER | Relay layout with job receipts, service availability and text warnings. | Jobs shows signing and delivery conditions. Yard explains blocked repairs. On News, Down selects withdrawal, A opens the warning and a second A abandons. B cancels the warning. | FRONTIER |
+| Frontier record within ENDING; `ending` | Relay layout with outcome, consequences, signed score and days. Row 16 shows Start: New Game+ above the keycaps. | Start opens the career choice. B there restores this record. A opens Rankings and B goes to Title from the record. Reopening a settled result preserves the saved outcome. | FRONTIER |
 | Legacy dispatch — LEGACY; `achievement_legacy_gb.c`, live legacy controller | D20+C; canonical medium heading, native dispatch seal/dish, thin full captain/fact/world names and bounded20-cell rows; route, deadline, reward, status and next action have separate rows, expiry red/completion green with text. | No dispatch, unpaid story, survey/manifest offer, accepted travel/delivery, receipt/report, completed/expired are variants. Accept/Confirm only where real location/fuel/quest eligibility permits; otherwise reason and B Back. Return preserves newspaper/log origin. No reward for merely viewing a completed job. | LEGACY; IDENTITY; TRACKED |
 | NG+ rankings — NG_RANKINGS; `achievement_rank_gb.c` | D20+C; canonical medium heading, Selected player number, three numbered outcome bands, centered full names and exact score/budget/scenario/day. Moon is gold, retirement neutral and ship loss red; no ordinary cross-slot aggregation. | B Back only; EMPTY rows remain valid. Classic and NG+ outcomes, budgets and eligibility stay separate. | NG |
 | Unused bonus points — BONUS_CONFIRM; `commander_setup.c` | D20+C; commissioning deck and canonical medium heading, full captain name, thin exact Used/budget and unused count; caution and explicit Purist/optional future-points text. | A Continue only on a fresh A edge, B Edit; directions/Start do not confirm. Existing setup validation still applies; no silent forced bonus allocation. | NG; SETUP; INITIAL |
@@ -224,6 +237,7 @@ benchmark is labeled as such; it is not substituted for the shipping cartridge.
 
 | Key | Test(s) and named capture location / checked boundary |
 | --- | --- |
+| FRONTIER | `scripts/emulator_frontier.py` writes `build/frontier/` for each integrated clock profile. Inspect `first-classic`, `first-win`, `new-game`, `locked`, `mastery`, `replacement`, `report`, `haven`, `sector`, `market`, `quantity`, `jobs`, `water-paid`, `blocked-repair`, `withdrawal`, `seizure` and `duel`. The Trade, Shadow and Frontier result captures accompany live and cold-boot control checks and a cartridge save comparison. |
 | CINEMATIC | `emulator_cinematic_transitions.py`; ordinary `build/cinematic-transitions/`, integrated `build/achievement-cinematic-transitions/`: consecutive native frames/GIFs and ROM hashes for manual normal/reduced-motion rounds/wrecks, plus ordinary shields, real weapon, rescue and defeat. Existing continuous-combat and port response gates remain unchanged. |
 | COMMERCE_UI | `emulator_commerce_objectives.py`; ordinary `build/commerce-objectives/`, integrated `build/achievement-commerce-objectives/`: exact Bank refusal/transaction/cold-resume states, reserve/pod boundaries, Market caps/events/profit/dump, empty/undisclosed/revealed/multiple objectives and integrated Legacy entry. Reports bind captures to full game/SRAM state and ROM hashes. |
 | CAREER_UI | `emulator_career_interface.py`; ordinary `build/career-interface/`, integrated `build/achievement-career-interface/`: empty/trimmed/full-width names, profile-only/live achievement context, locked/unlocked allocation, all rule choices, optional/Purist review, complete Legacy stages and three full-width NG records. |

@@ -8,6 +8,10 @@ replace the physical checks below.
 
 ## Frontier on the integrated candidate (#496)
 
+- [ ] On hardware, finish a Frontier charter and reopen the result after a
+  power cycle. Read the score, days and both control rows. Use Start to open
+  the Classic / New Game+ chooser, B to return, A for Rankings and B from
+  the record for Title. Confirm that the same result remains saved.
 - [ ] On hardware, read the day-zero dock shortcuts, adjacent tab names,
   job receipts and cargo portraits. Compare a Start tap for quantity
   with a hold for save and exit. Check repeat speed, sealed goods,
