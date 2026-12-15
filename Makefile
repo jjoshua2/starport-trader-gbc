@@ -222,10 +222,10 @@ override GBC_CPPFLAGS += -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW
 build/brief_%.c: scripts/build_briefings.py
 	@mkdir -p build
 	$(PYTHON) $< $* $@
-build/frontier_tiles.h: scripts/frontier_tiles.py
+build/frontier_tiles.h: scripts/frontier_tiles.py scripts/frontier_gallery.py
 	@mkdir -p build
 	$(PYTHON) $<
-$(ROM): src/frontier.c src/frontier.h src/frontier_state.h src/frontier_ui.c src/frontier_draw.c src/frontier_ui.h src/frontier_art.c build/frontier_tiles.h
+$(ROM): src/frontier.c src/frontier.h src/frontier_state.h src/frontier_ui.c src/frontier_draw.c src/frontier_ui.h src/frontier_art.c src/frontier_gallery.c build/frontier_tiles.h
 $(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c
 $(ROM): src/achievement_explore.c src/achievement_explore.h src/achievement_explore_gb.c
 $(ROM): src/achievement_state.c src/achievement_state.h src/achievement_catalog.h src/achievement_catalog.def src/achievement_save.c src/achievement_save.h src/achievement_ui.c src/achievement_ui.h src/achievement_skin.c src/achievement_skin.h src/achievement_badges.c src/achievement_ui_gb.c src/achievement_ui_gb.h src/achievement_live.c src/achievement_live.h src/achievement_browser_gb.c src/achievement_notice_gb.c src/achievement_controller.c src/achievement_controller.h src/achievement_legacy.c src/achievement_legacy.h src/achievement_legacy_gb.c src/achievement_rank.c src/achievement_rank.h src/achievement_rank_gb.c

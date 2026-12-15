@@ -7,6 +7,7 @@
 #include <string.h>
 #include "frontier_ui.h"
 #include "career.h"
+#include "cinematic.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
 #include "ui_text_row.h"
@@ -57,15 +58,15 @@ void st_front_hint(void) ST_GAME_BANKED {
 }
 static void new_game(void){
     row(0u,"      NEW GAME",ST_UI_HEADING);
-    st_front_banner(ui.cursor?0u:5u,0u);
-    row(5u,ui.cursor?"  CLASSIC":"> CLASSIC",ui.cursor?blue:ST_UI_HEADING);
-    line(6u,"  Original rules");
-    line(7u,"  20 skill points");
-    row(9u,ui.cursor?"> NEW GAME+":"  NEW GAME+",ui.cursor?ST_UI_HEADING:blue);
-    line(10u,"  Bonus points");
-    line(11u,"  Challenge rules");
-    line(12u,"  Optional Frontier");
-    row(14u," Frontier unlocked!",green);
+    st_front_gallery(ui.cursor?FG_PLUS:FG_CLASSIC);
+    row(7u,ui.cursor?"  CLASSIC":"> CLASSIC",ui.cursor?blue:ST_UI_HEADING);
+    line(8u,"  Original rules");
+    line(9u,"  20 skill points");
+    row(10u,ui.cursor?"> NEW GAME+":"  NEW GAME+",ui.cursor?ST_UI_HEADING:blue);
+    line(11u,"  Bonus points");
+    line(12u,"  Challenge rules");
+    line(13u,"  Optional Frontier");
+    row(15u," Frontier unlocked!",green);
     line(16u,"  Up/down: Choose");
     st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,7u);
 }
@@ -75,11 +76,11 @@ static void setup(void){
     uint8_t c=ui.cursor+1u,bit=F_BIT(c),can=st_front_allowed(&ui.preview,c);
     char buf[32];
     row(0u,"NEW GAME+ / FRONTIER",ST_UI_HEADING);
-    st_front_banner(c==4u?3u:c==2u?2u:0u,0u);
-    sprintf(buf,"%u/4  %s",(unsigned)c,charters[c]);row(4u,buf,gold);
-    row(5u,!can?(c==3u?"Clear 1 charter":"Clear 2 different"):
+    st_front_gallery(FG_PATH+ui.cursor);
+    sprintf(buf,"%u/4  %s",(unsigned)c,charters[c]);row(5u,buf,gold);
+    row(6u,!can?(c==3u?"Clear 1 charter":"Clear 2 different"):
         ui.preview.clears&bit?"Cleared / replay":ui.preview.attempted&bit?"Attempted / retry":"Available",can?green:red);
-    line(7u,purpose[ui.cursor]);line(8u,rules[ui.cursor]);
+    line(8u,purpose[ui.cursor]);line(9u,rules[ui.cursor]);
     row(10u,c==F_SILENT?"Police State rules":c==F_LIFE?"Keep 4 bays free":c==F_SHIELD?"Laser and 85+ hull":"Two signatures",blue);
     line(12u,ui.preview.clears&bit?"Already earned":"First clear earns");
     row(13u,gifts[c],green);
@@ -90,13 +91,13 @@ static void setup(void){
 }
 static void ending(void){
     row(0u,"FRONTIER  /  RECORD",ST_UI_HEADING);
-    st_front_banner(f.stage==F_WON?5u:1u,f.rival);
-    row(4u,g.commander_name,gold);line(5u,charters[f.charter]);
-    row(7u,g.game_over==ST_CAREER_CHARTERED?"Utopia victory":
+    st_front_gallery(g.game_over==ST_CAREER_DEFEAT || f.stage==F_FAILED?FG_LOSS:FG_DAWN);
+    row(6u,g.commander_name,gold);line(7u,charters[f.charter]);
+    row(8u,g.game_over==ST_CAREER_CHARTERED?"Utopia victory":
         g.game_over==ST_CAREER_DEFEAT?"Captain lost":f.finish==2u?"Charter ending":"Retired",green);
-    row(8u,f.stage==F_WON?outcomes[f.charter]:"Charter incomplete",gold);
-    if(f.stage==F_WON)line(9u,f.control==1u?"Dawn relief depot":"Dawn trade hub");
-    if(f.stage>=F_CUT){line(10u,f.ember?losses[f.ember]:"Ember unresolved");line(11u,rival());line(12u,reports[f.relation]);}
+    row(9u,f.stage==F_WON?outcomes[f.charter]:"Charter incomplete",gold);
+    if(f.stage==F_WON)line(10u,f.control==1u?"Dawn relief depot":"Dawn trade hub");
+    if(f.stage>=F_CUT){line(11u,f.ember?losses[f.ember]:"Ember unresolved");line(12u,rival());line(13u,reports[f.relation]);}
     score("Score ",st_career_points(&g));
     count(15u,"Days",g.days,blue);
     /* Every Frontier result belongs to a slot with a prior Utopia win. */
@@ -455,6 +456,7 @@ void st_front_draw(void) ST_GAME_BANKED {
               f.here==F_CAIRN && !f.relay?1u:f.stage==F_WON?5u:0u;
     }else row(0u,"THE BROKEN RELAY",ST_UI_HEADING);
     st_front_banner(style,f.rival);
+    if(!ui.confirm && !ui.quantity)st_cinematic_detail(ST_DETAIL_RELAY);
     switch(ui.tab){
     case FD_MAP:chart();break;
     case FD_MARKET:market();break;

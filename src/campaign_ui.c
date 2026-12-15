@@ -77,6 +77,7 @@ static void quest_dynamic_line(const STGame *g,uint8_t y,uint8_t slot){
         quest_reward_line(y,st_tribbles(g)>>1);
     }
 }
+#ifndef ST_ALL_QUEST_ART
 #ifdef ST_STORY_MEDIUM_HEADINGS
 static void event_title(uint8_t row,const char *src){
     char title[21];
@@ -88,6 +89,7 @@ static void event_title(uint8_t row,const char *src){
 #define EVENT_TITLE(s) event_title(6u,s)
 #else
 #define EVENT_TITLE(s) line(6,s)
+#endif
 #endif
 void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
     uint8_t event=st_campaign_event(g),available=ST_TRADE_OK;
@@ -134,6 +136,10 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
         return;
     }
+#ifdef ST_ALL_QUEST_ART
+    line(6,"No event available");
+    st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
+#else
     switch(event){
 #include "quest_scene_legacy_text.h"
         default:line(6,"No event available");st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);return;
@@ -146,6 +152,7 @@ void st_draw_campaign_event(const STGame *g,uint8_t feedback) ST_GAME_BANKED {
        feedback==ST_TRADE_NO_SLOT || feedback==ST_TRADE_UNAVAILABLE)
         st_ui_color_row(WARNING_ROW,ST_UI_DANGER);
     st_ui_action_footer(available==ST_TRADE_OK?ST_CTL_ACCEPT:ST_CTL_NONE,ST_CTL_BACK,0x80u);
+#endif
 }
 #undef EVENT_TITLE
 #undef WARNING_ROW

@@ -6,6 +6,18 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Cartridge presentation (#557–559)
+
+- [ ] On Chromatic after a win, alternate Classic and New Game+, browse all
+  four charters including locked entries, and read a settled record. Check
+  the flying courier stays above the text and clears on input.
+- [ ] In Haven compare Mission, Map and Market music, move the quantity,
+  cancel, buy and sell. Check the beacon stays above the text and pauses
+  during quantities and confirmations. Compare Reduced Motion, music off
+  and master mute through headphones and the speaker.
+- [ ] Compare a wide offer, a refused action, a completion and an empty
+  event. Check text, palettes and Back on return to port.
+
 ## Console punctuation (#553)
 
 - [ ] On Chromatic, read a sentence with commas and periods in Flight Help

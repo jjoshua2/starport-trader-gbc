@@ -252,8 +252,26 @@ static uint8_t charter_key(uint8_t key){
     }else if(key==J_A)st_audio_play(ST_AUDIO_DENIED);
     return FD_DRAW;
 }
+/* A committed action owns its cue. Capture job state before execute()
+ * clears a completed contract. A seizure or charter loss overrides it. */
+static uint8_t action_sound(uint8_t a){
+    switch(a){
+    case FC_BUY:return ST_AUDIO_TRADE;
+    case FC_SELL:return ST_AUDIO_SELL;
+    case FC_INSTALL:return ST_AUDIO_EQUIP;
+    case FC_REPAIR:return ST_AUDIO_REPAIR;
+    case FC_FLY:return ST_AUDIO_LAND;
+    case FC_JOB:return !f.job?ST_AUDIO_ASSIGNMENT:ui.cursor?ST_AUDIO_CANCEL:ST_AUDIO_QUEST;
+    case F_INVESTIGATE:return ST_AUDIO_CLUE;
+    case F_RETREAT:return ST_AUDIO_EVADE;
+    case F_FIGHT:return ST_AUDIO_COMBAT;
+    case F_SPECIAL:if(f.foe)return ST_AUDIO_SHIELD;break;
+    case FC_CONTINUE:return ST_AUDIO_CONFIRM;
+    }
+    return ST_AUDIO_QUEST;
+}
 uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
-    uint8_t a,rc,limit,step;
+    uint8_t a,rc,limit,step,previous,cue;
     if(st_main_page==PAGE_NEW_GAME)return career_key(key);
     if(st_main_page==PAGE_CHARTERS)return charter_key(key);
     if(st_main_page!=PAGE_FRONTIER){
@@ -281,7 +299,8 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
         }
         if(f.charter && ((st_main_page==PAGE_PORT_REPORT && key==J_DOWN) ||
            (st_main_page==PAGE_QUEST_LOG && key==J_START))){
-            ui.return_page=st_main_page;st_main_page=PAGE_FRONTIER;tab(FD_STORY);return FD_DRAW;
+            ui.return_page=st_main_page;st_main_page=PAGE_FRONTIER;tab(FD_STORY);
+            st_audio_play(ST_AUDIO_CONFIRM);return FD_DRAW;
         }
         return FD_PASS;
     }
@@ -295,10 +314,15 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
         else if(ui.tab!=FD_STORY)tab(FD_STORY);
         else if(!f.here)st_main_page=ui.return_page;
         else if(!f.foe)tab(FD_MAP);
+        else return FD_DRAW;
+        st_audio_play(ST_AUDIO_CANCEL);
         return FD_DRAW;
     }
     if(ui.tab==FD_MARKET && (ui.quantity || key==J_START)){
-        if(st_front_limit(&g,ui.cursor,ui.sell,&limit))return FD_DRAW;
+        if(st_front_limit(&g,ui.cursor,ui.sell,&limit)){
+            st_audio_play(ST_AUDIO_DENIED);return FD_DRAW;
+        }
+        previous=ui.quantity;
         if(!ui.quantity)ui.quantity=1u;
         else if(key==J_A){a=action();goto commit;}
         else if(key==J_SELECT)ui.quantity=ui.quantity==limit?1u:limit;
@@ -307,16 +331,22 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
             if(key&(J_RIGHT|J_UP))ui.quantity=limit-ui.quantity<step?limit:ui.quantity+step;
             else if(key&(J_LEFT|J_DOWN))ui.quantity=ui.quantity<=step?1u:ui.quantity-step;
         }
+        if(previous!=ui.quantity)st_audio_play(previous?ST_AUDIO_MOVE:ST_AUDIO_CONFIRM);
         return FD_DRAW;
     }
     if(!ui.confirm){
         if(f.here && !f.foe && (key&(J_LEFT|J_RIGHT))){
             tab((ui.tab+(key==J_RIGHT?1u:FD_COUNT-1u))%FD_COUNT);
+            st_audio_play(ST_AUDIO_MOVE);
         }else if(key&(J_UP|J_DOWN)){
+            previous=ui.cursor;
             cycle(key==J_DOWN);
+            if(ui.cursor!=previous)st_audio_play(ST_AUDIO_MOVE);
             if(ui.tab==FD_MARKET)ui.good=ui.cursor;
         }
-        else if(key==J_SELECT && ui.tab==FD_MARKET)ui.sell^=1u;
+        else if(key==J_SELECT && ui.tab==FD_MARKET){
+            ui.sell^=1u;st_audio_play(ST_AUDIO_CONFIRM);
+        }
         else if(key==J_A){
             if(st_front_block()){st_audio_play(ST_AUDIO_DENIED);return FD_DRAW;}
             a=action();
@@ -336,6 +366,7 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
                 if((a==FC_FLY && (!f.here || st_front_seizure(&g,ui.cursor))) || a==F_RETREAT)ui.confirm=1u;
                 else goto commit;
             }else ui.confirm=1u;
+            st_audio_play(ST_AUDIO_CONFIRM);
         }
         return FD_DRAW;
     }
@@ -343,8 +374,12 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
     a=action();ui.confirm=0u;
 commit:
     if(a==FC_FINISH){f.finish=2u;return FD_FINISH;}
+    cue=action_sound(a);previous=f.stage;
     rc=execute(a);ui.message=rc;
     if(rc && rc!=F_SEIZED){st_audio_play(ST_AUDIO_DENIED);return FD_DRAW;}
-    st_audio_play(a==FC_FLY?ST_AUDIO_READY:ST_AUDIO_QUEST);
+    if(rc==F_SEIZED)cue=ST_AUDIO_FINE;
+    else if(previous!=f.stage && f.stage==F_FAILED)cue=ST_AUDIO_FAILED;
+    else if(previous!=f.stage && f.stage==F_WON)cue=ST_AUDIO_WIN;
+    st_audio_play(cue);
     return FD_SAVE;
 }

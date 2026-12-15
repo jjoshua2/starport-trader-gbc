@@ -493,8 +493,13 @@ static void press(uint8_t key){
             draw();return;
         }
     }
-    if(st_main_page==PAGE_NG_RANKINGS){if(key&J_B){st_main_page=PAGE_RANKINGS;draw();}return;}
-    if(st_main_page==PAGE_RANKINGS && key==J_RIGHT){st_main_page=PAGE_NG_RANKINGS;draw();return;}
+    if(st_main_page==PAGE_NG_RANKINGS){
+        if(key&J_B){st_audio_play(ST_AUDIO_CANCEL);st_main_page=PAGE_RANKINGS;draw();}
+        return;
+    }
+    if(st_main_page==PAGE_RANKINGS && key==J_RIGHT){
+        st_audio_play(ST_AUDIO_MOVE);st_main_page=PAGE_NG_RANKINGS;draw();return;
+    }
     if((st_main_page==PAGE_RANKINGS && key==J_SELECT) || (st_main_page==PAGE_CAREER && key==J_LEFT)){
         st_ach_live_browse(st_main_page==PAGE_CAREER?&st_main_game:0);
         ui_input.last_keys=joypad();st_ui_disarm(&ui_input);draw();return;

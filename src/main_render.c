@@ -188,6 +188,12 @@ void st_main_draw(void) ST_MAIN_BANKED {
             st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
             (st_main_page==PAGE_RESTART && (st_main_restart_origin==PAGE_TITLE || st_main_restart_origin==PAGE_SETUP)))
         st_audio_set_scene(ST_MUSIC_TITLE);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    else if(st_main_page==PAGE_FRONTIER)
+        st_audio_set_scene(st_main_game.frontier.foe?ST_MUSIC_ENCOUNTER:
+                           st_desk.tab==FD_MAP?ST_MUSIC_NAVIGATION:
+                           st_desk.tab==FD_STORY?ST_MUSIC_QUEST:ST_MUSIC_DOCK);
+#endif
     else if(st_main_page==PAGE_ENCOUNTER || (st_main_page==PAGE_TRADE && st_main_dumping>=2u))
         st_audio_set_scene(ST_MUSIC_ENCOUNTER);
     else if(st_main_page==PAGE_MAP || st_main_page==PAGE_WARP || st_main_page==PAGE_AVERAGE)

@@ -10,13 +10,16 @@
 #define SPACE RGB(1,4,9)
 static const palette_color_t base[4]={SPACE,RGB(3,14,17),RGB(8,22,23),RGB(27,31,28)};
 static const palette_color_t ink[ST_EVENT_SCENES][4]={
+#ifndef ST_ALL_QUEST_ART
     {SPACE,RGB(12,9,7),RGB(25,18,9),RGB(31,28,18)},
     {SPACE,RGB(6,11,20),RGB(15,22,28),RGB(28,31,29)},
     {SPACE,RGB(5,14,12),RGB(13,24,20),RGB(25,31,26)},
     {SPACE,RGB(9,7,18),RGB(19,14,27),RGB(29,24,31)},
     {SPACE,RGB(15,6,9),RGB(26,12,10),RGB(31,24,17)},
+#endif
     {SPACE,RGB(14,9,5),RGB(25,19,9),RGB(31,28,18)},
     {SPACE,RGB(5,13,11),RGB(12,23,15),RGB(22,31,23)},
+#ifndef ST_ALL_QUEST_ART
     {SPACE,RGB(10,8,16),RGB(19,15,24),RGB(29,23,28)},
     {SPACE,RGB(9,11,16),RGB(18,21,23),RGB(29,29,24)},
     {SPACE,RGB(12,6,7),RGB(26,12,7),RGB(31,27,12)},
@@ -25,7 +28,9 @@ static const palette_color_t ink[ST_EVENT_SCENES][4]={
     {SPACE,RGB(6,9,19),RGB(12,21,30),RGB(27,30,31)},
     {SPACE,RGB(13,9,6),RGB(24,18,10),RGB(31,28,18)},
     {SPACE,RGB(9,7,18),RGB(18,16,27),RGB(27,30,31)}
+#endif
 };
+#ifndef ST_ALL_QUEST_ART
 /* Use only the event already disclosed on screen. Never inspect unseen
  * offers, future destinations, contents of crates or RNG. */
 static uint8_t event_kind(uint8_t e){
@@ -47,6 +52,7 @@ static uint8_t event_kind(uint8_t e){
         default:return 5u;
     }
 }
+#endif
 uint8_t st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
     uint8_t kind;
     st_ui_colors_begin(1u);
@@ -56,7 +62,11 @@ uint8_t st_draw_event_art(uint8_t event,uint8_t feedback) __banked{
 #include "quest_scene_routes.h"
 #undef ST_QUEST_SCENE
     }
+#ifdef ST_ALL_QUEST_ART
+    kind=feedback==ST_TRADE_OK?1u:0u;
+#else
     kind=feedback==ST_TRADE_OK?6u:event_kind(event);
+#endif
     set_bkg_palette(6u,1u,ink[kind]);
     /* Replace the generic title with a full-width event heading, retaining
      * the current system on row 1. Scene occupies only the four blank/new
