@@ -587,7 +587,7 @@ test-preview-career: $(ROM) $(CAREER_REPLAY_PLANNER)
 clean:
 	rm -rf build
 
-$(ROM): src/career_ui.c src/commander_setup.c src/commander_tiles.h src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/equipment_ui.c src/equipment_ui.h src/equipment_navigation.c
+$(ROM): src/career_ui.c src/commander_setup.c src/commander_tiles.h src/career_ui.h src/ui_input.h src/shipyard_ui.c src/shipyard_ui.h src/yard_preview.c src/yard_preview.h src/equipment_ui.c src/equipment_ui.h src/equipment_navigation.c
 $(ROM): src/commission_tiles.h src/legacy_dispatch_tiles.h
 ifneq (,$(findstring -DST_MOON_FINALE_PREVIEW,$(GBC_CPPFLAGS)))
 ifeq ($(ROM_BANKS),32)

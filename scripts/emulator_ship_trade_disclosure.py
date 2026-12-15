@@ -153,7 +153,12 @@ class Review:
         state, rows = self.state(), screen_lines(self.p)
         expected = json.loads(self.api("quote", bytes([hull, keep]) + self.game))
         assert expected["status"] == 0
-        assert rows[0].startswith("CONFIRM TRADE") and rows[1] == name, rows
+        heading = name
+        if hull == 9:
+            heading = name.ljust(12) + ("C35 F18" if keep & 4 else "C35 F14")
+        elif hull == 0:
+            heading = name.ljust(12) + "C10 F20"
+        assert rows[0].startswith("CONFIRM TRADE") and rows[1] == heading, rows
         assert self.art() == art, "Confirmation changed the full showroom illustration"
         assert quote(rows) == expected["delta"]
         rare = any(count[0] for count in expected["counts"])

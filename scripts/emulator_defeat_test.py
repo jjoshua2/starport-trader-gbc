@@ -771,6 +771,13 @@ def screen_lines(emulator):
         rows[11]="Total: "+total
         for y in (12,13):rows[y]=" ".join(rows[y].split())
         return rows
+    # Mask only the exact six native meter tiles. Read both values from VRAM.
+    if rows[0].startswith(("SHOWROOM", "TRIBBLE CUT")) or rows[0].endswith(("BUY GEAR", "SELL GEAR")):
+        for y in ((15,) if rows[0].endswith("GEAR") else (10, 11, 12)):
+            off = 0x9800 + y*32
+            if all(102 <= v <= 110 for v in emulator.memory[0,off+6:off+12]):
+                rows[y] = (read_console_span(emulator,y,0,6,preview=preview).strip() + " " +
+                           read_console_span(emulator,y,12,8,preview=preview).strip())
     if rows[0].endswith(("BUY GEAR","SELL GEAR")) and rows[3].startswith(("Catalog","Slot")):
         for y in range(5,9):
             off=0x9800+32*y

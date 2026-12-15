@@ -19,7 +19,8 @@ from profile_startup import symbols
 
 FIXTURES = ("--ship-quote-clean", "--equipment-overview")
 HULLS = 10
-SETTLE = 40
+SETTLE = 116  # Resting showroom after both pulses and the hangar glint.
+YARD_SETTLE = 40  # The parent menu has its own idle lights, no meters.
 
 
 def display(p):
@@ -126,6 +127,29 @@ def showroom(rom, planner, fixture, reduced=False):
             p.stop(save=False)
 
 
+def check_beetle(p, reduced):
+    # From a stock Gnat, gain capacity and lose armor at the same time.
+    # The hangar has independent sprites, so examine the complete lower HUD.
+    rows = screen_lines(p)
+    assert rows[10:13] == ["Cargo 15>50", "Fuel 14=14", "Hull 100>50"], rows
+    first = pixels(p)[80*160*3:]
+    original = planes(p)
+    moving = set()
+    for _ in range(90):
+        p.tick(1, render=True)
+        assert planes(p) == original
+        actual = pixels(p)[80*160*3:]
+        if actual == first:
+            continue
+        for i, (a, b) in enumerate(zip(first, actual)):
+            if a != b:
+                y, x = divmod(i // 3, 160)
+                assert (y < 8 and 60 <= x < 88) or (16 <= y < 24 and 60 <= x < 68), (x,y)
+                moving.add(y // 8)
+    assert actual == first
+    assert moving == (set() if reduced else {0, 2}), moving
+
+
 def collect(rom, planner, fixture, reduced, output=None):
     """Settled controller route supplies independent expected displays."""
     states = {}
@@ -140,7 +164,12 @@ def collect(rom, planner, fixture, reduced, output=None):
                 states[panel, hull] = display(p)
                 if output is not None and hull in (0, 5, 6, 9):
                     p.screen.image.save(output / f"panel-{panel}-hull-{hull}.png")
-                slow(p, "down")
+                if not panel and hull == 4 and fixture == "--ship-quote-clean":
+                    press(p, "down", settle=12 if EXPECT_FAST else 19)
+                    check_beetle(p, reduced)
+                    p.tick(SETTLE)
+                else:
+                    slow(p, "down")
         assert len(states) == 2 * HULLS
         assert cartridge(p) == saved
     return states
@@ -232,7 +261,7 @@ def check(rom, planner, fixture, reduced, output):
 
         # B starts during a hull redraw while that direction stays held.
         # Returning to the yard disarms it; no navigation may leak through.
-        slow(p, "b")
+        press(p, "b", settle=YARD_SETTLE)
         for phase in range(6):
             for key in ("down", "up"):
                 yard = enter_showroom(p)
@@ -242,10 +271,10 @@ def check(rom, planner, fixture, reduced, output):
                 p.button_press("b")
                 p.tick(4 * scale)
                 p.button_release("b")
-                p.tick(SETTLE)
+                p.tick(YARD_SETTLE)
                 assert value(p, names, "page") == yard_page, ("Back lost", phase, key)
                 p.button_release(key)
-                p.tick(SETTLE)
+                p.tick(YARD_SETTLE)
                 assert display(p) == yard, ("held navigation escaped showroom", phase, key)
                 assert cartridge(p) == saved
         assert_speed(p)

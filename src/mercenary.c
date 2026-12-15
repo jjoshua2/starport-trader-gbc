@@ -108,23 +108,23 @@ uint8_t st_mercenary_best(const STGame *g,uint8_t skill,uint8_t base) ST_GAME_BA
     }
     return base;
 }
-/* The live game and read-only hire preview use one calculation, including
+/* The live game and read-only hire and equipment previews use one calculation, including
  * bonuses and the final cap. Keep it in this bank with the roster rules:
  * no temporary STGame copy, live roster mutation or fixed-bank helper. */
-static uint8_t effective_skill(const STGame *g,uint8_t skill,uint8_t candidate){
+static uint8_t effective_skill(const STGame *g,uint8_t skill,uint8_t candidate,const int8_t *gadgets){
     uint8_t base,bonus=0u,value;
     if(!g)return 1u;
     if(skill==ST_SKILL_PILOT){
         base=g->commander_pilot;
-        if(st_game_has_gadget(g,ST_GADGET_NAVIGATING))bonus+=ST_GADGET_SKILL_BONUS;
-        if(st_game_has_gadget(g,ST_GADGET_CLOAKING))bonus+=ST_GADGET_CLOAK_PILOT_BONUS;
+        if(st_loadout_has(gadgets,ST_GADGET_NAVIGATING))bonus+=ST_GADGET_SKILL_BONUS;
+        if(st_loadout_has(gadgets,ST_GADGET_CLOAKING))bonus+=ST_GADGET_CLOAK_PILOT_BONUS;
     }else if(skill==ST_SKILL_FIGHTER){
         base=g->commander_fighter;
-        if(st_game_has_gadget(g,ST_GADGET_TARGETING))bonus=ST_GADGET_SKILL_BONUS;
+        if(st_loadout_has(gadgets,ST_GADGET_TARGETING))bonus=ST_GADGET_SKILL_BONUS;
     }else if(skill==ST_SKILL_TRADER)base=g->commander_trader;
     else if(skill==ST_SKILL_ENGINEER){
         base=g->commander_engineer;
-        if(st_game_has_gadget(g,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
+        if(st_loadout_has(gadgets,ST_GADGET_AUTO_REPAIR))bonus=ST_GADGET_SKILL_BONUS;
     }else return 1u;
     base=st_mercenary_best(g,skill,base);
     if(candidate){
@@ -143,10 +143,13 @@ static uint8_t effective_skill(const STGame *g,uint8_t skill,uint8_t candidate){
     return base>12u+bonus ? 12u+bonus : base;
 }
 uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED {
-    return effective_skill(g,skill,0u);
+    return effective_skill(g,skill,0u,g?g->gadget:0);
+}
+uint8_t st_loadout_skill(const STGame *g,uint8_t skill,const int8_t *gadgets) ST_GAME_BANKED {
+    return effective_skill(g,skill,0u,gadgets);
 }
 uint8_t st_game_skill_after_hire(const STGame *g,uint8_t id,uint8_t skill) ST_GAME_BANKED {
-    return effective_skill(g,skill,g && st_mercenary_hire_status(g,id)==ST_TRADE_OK?id:0u);
+    return effective_skill(g,skill,g && st_mercenary_hire_status(g,id)==ST_TRADE_OK?id:0u,g?g->gadget:0);
 }
 uint8_t st_mercenary_wage(const STGame *g,uint8_t id) ST_GAME_BANKED {
     uint8_t k,sum=0u;

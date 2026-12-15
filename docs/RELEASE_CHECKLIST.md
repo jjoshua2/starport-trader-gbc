@@ -6,6 +6,16 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Shipyard comparisons (#565, #566)
+
+- [ ] On Chromatic, browse Gnat to Beetle. Check the cargo gain, unchanged
+  fuel and striped hull loss in normal and Reduced Motion. Switch to slots
+  and back during a pulse. Compare the C/F readout while keeping and
+  selling a fuel compactor. Check the tribble penalty stays visible.
+- [ ] Open Manage with full slots, compare an equipment sale and cancel.
+  Check the charge gauge, blocked messages and button hints stay steady.
+  Sell, return to the desired purchase, buy and verify the fitted values.
+
 ## Personnel (#563)
 
 - [ ] On Chromatic, compare a hire with gains and one without. Read the

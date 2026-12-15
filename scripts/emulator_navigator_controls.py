@@ -19,7 +19,7 @@ import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
-from emulator_clock_policy import EXPECT_FAST, assert_speed
+from emulator_clock_policy import EXPECT_FAST, WorkerBankGuard, assert_speed
 from emulator_defeat_test import (boot, font_preview_data, glyph_address,
                                  press, screen_lines, trade_panel_data)
 from emulator_interrupted_save import BANK, cartridge
@@ -50,6 +50,7 @@ class Controls:
         self.state = json.loads(self.api("--tracked-names-state"))
         self.quest = json.loads(self.api("--quest-nav-state"))
         self.calls = []
+        self.worker = None
         for name in CALLS:
             if name not in self.names:
                 assert baseline and name == "st_ui_load_caps_at", name
@@ -72,7 +73,11 @@ class Controls:
         assert game_bytes(self.p, address, len(self.game)) == self.game, "Game/RNG changed"
         assert cartridge(self.p) == self.raw, "Navigation wrote one of the four SRAM banks"
         assert_speed(self.p)
-        assert (self.p.memory[0xff70] & 7) <= 1 and not self.p.memory[0xff4f] & 1
+        assert not self.p.memory[0xff4f] & 1
+        if self.worker is not None:
+            self.worker.verify_sample()
+        else:
+            assert (self.p.memory[0xff70] & 7) <= 1
 
     def tap(self, key, settle=40):
         press(self.p, key, settle=settle)
@@ -251,9 +256,17 @@ def session(args, rom, kind, output, baseline, settle=1200):
         shutil.copyfile(rom, local); local.with_suffix(".gbc.ram").write_bytes(raw)
         test = Controls(args, rom, boot(local), raw, output, baseline)
         try:
+            # Early entry deliberately interrupts chart preparation. The
+            # frame can end inside its private WRAM copy. Check the real
+            # slice exit and audio boundary without delaying the input.
+            if settle < 1200:
+                test.worker = WorkerBankGuard(test.p, test.names)
             test.tap("a", settle)
             assert test.value("page") == HUB, screen_lines(test.p)
             yield test
+            if test.worker is not None:
+                test.worker.finish()
+                assert (test.p.memory[0xff70] & 7) <= 1
         except BaseException:
             test.p.screen.image.save(output / "failure.png")
             raise
@@ -385,7 +398,7 @@ def exercise(args, rom, kind, output, baseline=False):
             with session(args, rom, kind, output / f"early-{delay}", baseline, delay - 2) as test:
                 guard = protected(test.p)
                 phase = test.names["st_local_precache_phase"][1]
-                requested = test.p.memory[phase]
+                requested = test.p.memory[1, phase] if phase >= 0xd000 else test.p.memory[phase]
                 test.enter_local("b", "early-local", 159)
                 assert protected(test.p) == guard, "Chart touched reserved WRAM"
                 early, prepared = test.record["outside_footer"]["early-local"], record["outside_footer"]["port-local"]

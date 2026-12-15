@@ -65,10 +65,6 @@ void st_showcase_frame(uint8_t hull,uint8_t page,uint8_t pests,uint8_t mode) ST_
         fill_bkg_rect_attributes(12u,1u,8u,1u,ST_UI_CAUTION);
         VBK_REG=VBK_TILES;
     }
-    if(page!=ST_OFFER_CONFIRM){
+    if(page!=ST_OFFER_CONFIRM)
         set_bkg_palette(1u,1u,panel);
-        /* A distinct heading and spaced columns on the same dark deck. */
-        for(i=0u;i<20u;i+=7u)fill_bkg_rect_attributes(i,10u,6u,2u,ST_UI_HEADING);
-        VBK_REG=VBK_TILES;
-    }
 }
