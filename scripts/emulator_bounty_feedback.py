@@ -123,8 +123,13 @@ class Check:
             def called(_):
                 calls["action"] += 1
 
-            def value(symbol):
-                return p.memory[names[symbol][1]]
+            def value(symbol, machine=None):
+                if machine is None:
+                    machine = p
+                # A frame boundary can land inside the hub chart worker
+                # with scratch WRAM selected. Globals live in bank 1.
+                at = names[symbol][1]
+                return machine.memory[1, at] if 0xd000 <= at < 0xe000 else machine.memory[at]
 
             def word(symbol):
                 at = names[symbol][1]
@@ -258,7 +263,7 @@ class Check:
                         assert bytes(cold.memory[address:address + len(saved)]) == saved
                         assert cartridge(cold) == payload
                         assert not any("Bounty +" in line for line in screen_lines(cold))
-                        assert not cold.memory[names["st_main_enc_auto"][1]]
+                        assert not value("st_main_enc_auto", cold)
                         cold.tick(1, render=True)
                         cold.screen.image.save(self.output / f"{label}-uncheckpointed.png")
                     finally:

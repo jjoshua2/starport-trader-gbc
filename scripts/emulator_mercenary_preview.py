@@ -2,7 +2,7 @@
 """Check the Personnel skill preview against real hires and Commander Stats.
 
 Fixtures use the production save codecs. The native game is only read; all
-browsing, hiring, dismissal cancellation and cold resumes use normal controls.
+browsing, hiring, dismissal and cancellation and cold resumes use normal controls.
 """
 # SPDX-License-Identifier: GPL-2.0-or-later
 from emulator_wram import game_bytes
@@ -39,11 +39,12 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def check_gain_motion(p, settled, before, after, reduced=False):
-    """Sample the real redraw. Every gained pip must pulse, nothing else may."""
+def check_skill_motion(p, settled, before, after, reduced=False, loss=False):
+    """Sample the real redraw. Only the changed pips may pulse. Losses have a fixed hatch."""
     expected = {(48 + 4 * point + x, (11 + skill) * 8 + y)
                 for skill in range(4) for point in range(before[skill], after[skill])
-                for x in range(3) for y in range(1, 7)}
+                for x in range(3) for y in range(1, 7)
+                if not loss or y in (1, 6) or x % 2 == y % 2}
     if reduced:
         expected.clear()
     variants = set()
@@ -71,6 +72,7 @@ def run(args, case):
     original = api(case)
     assert len(original) == 4 * BANK
     game = api("game", original[:BANK])
+    original_game = game
     initial = json.loads(api("state", game))
     expected_before, expected_after = CASES[case]
     assert (initial["skills"], initial["preview"]) == (expected_before, expected_after), initial
@@ -176,7 +178,7 @@ def run(args, case):
             elapsed = measure_recruit_return(p, panel)
             if EXPECT_FAST: assert elapsed <= 12, (case, elapsed)
             record["metrics"]["candidate-return"] = elapsed
-            record["metrics"]["pulse-variants"] = check_gain_motion(
+            record["metrics"]["pulse-variants"] = check_skill_motion(
                 p, settled, expected_before, expected_after)
             assert panel_state(p) == panel
             if case == "named":
@@ -194,7 +196,7 @@ def run(args, case):
                     reduced_save = cartridge(q)
                     press(q, "left", 20)
                     assert panel_state(q) == panel
-                    check_gain_motion(q, settled, expected_before, expected_after, reduced=True)
+                    check_skill_motion(q, settled, expected_before, expected_after, reduced=True)
                     assert cartridge(q) == reduced_save
                 finally:
                     q.stop(save=False)
@@ -241,8 +243,43 @@ def run(args, case):
                 for i, raw in enumerate(initial["raw"]):
                     assert int(read_console_span(p, 11 + i, 18, 2)) == raw
                 capture("aboard"); unchanged()
+                aboard = panel_state(p)
                 tap("a"); assert value("roster_confirm")
-                tap("b"); assert not value("roster_confirm")
+                rows = screen_lines(p)
+                assert rows[8:11] == [f"Save {wage} cr", f"Total {initial['wages']} cr", "Ship skills Now>New"], rows
+                assert rows[15] == "Confirm dismissal?", rows
+                assert rows[16] == ("No skill loss" if expected_before == expected_after else ""), rows
+                check_action_footer(p, "A: Confirm B: Cancel", 0)
+                for i, (now, new) in enumerate(zip(expected_after, expected_before)):
+                    sep = ">" if now != new else "="
+                    assert read_console_span(p, 11+i, 15, 5) == f"{now:2d}{sep}{new:2d}", rows
+                    addr = 0x9800 + (11+i)*32 + 18
+                    assert bytes(p.memory[1, addr:addr+2]) == bytes([4 if now != new else 0])*2
+                assert portrait_pixels(p) == portrait
+                capture("dismiss-preview"); unchanged()
+                steady = p.screen.image.convert("RGB").tobytes()
+                if case == "named":
+                    copy.with_suffix(".gbc.ram").write_bytes(saved)
+                    q = boot(copy)
+                    try:
+                        open_title_menu(q)
+                        for key in ("right", "a", "b"):
+                            press(q, key)
+                        press(q, "a", 1200)
+                        for key in ("select", "left", "down"):
+                            press(q, key)
+                        reduced_save = cartridge(q)
+                        press(q, "a", 12)
+                        assert q.screen.image.convert("RGB").tobytes() == steady
+                        check_skill_motion(q, steady, expected_before, expected_after, reduced=True, loss=True)
+                        assert cartridge(q) == reduced_save
+                    finally:
+                        q.stop(save=False)
+                tap("b"); assert not value("roster_confirm") and panel_state(p) == aboard
+                tap("a", 10)
+                record["metrics"]["loss-variants"] = check_skill_motion(
+                    p, steady, expected_before, expected_after, loss=True)
+                tap("b"); assert not value("roster_confirm") and panel_state(p) == aboard
                 unchanged(); leave()
                 stats("stats-after", expected_after)
                 p.tick(1200); unchanged()
@@ -252,6 +289,21 @@ def run(args, case):
                 local.with_suffix(".gbc.ram").write_bytes(saved)
                 p = boot(local); tap("a", 1200); unchanged()
                 stats("stats-cold-resume", expected_after)
+                roster()
+                for _ in range(index): tap("down")
+                tap("a", 12); unchanged()
+                tap("a", 1200)
+                assert live() == original_game, (case, "Dismissal did not restore pre-hire state")
+                saved = cartridge(p)
+                assert saved[BANK:] == original[BANK:] and api("game", saved[:BANK]) == original_game
+                game = original_game
+                assert screen_lines(p)[4] == f"Wages: {initial['wages']} cr/warp"
+                leave(); stats("dismissed-stats", expected_before)
+                if case == "named":
+                    p.stop(save=False)
+                    local.with_suffix(".gbc.ram").write_bytes(saved)
+                    p = boot(local); tap("a", 1200); unchanged()
+                    stats("dismissed-resume", expected_before)
             record["result"] = "pass"
             (output / "failure.png").unlink(missing_ok=True)
         except BaseException:
