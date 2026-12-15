@@ -11,6 +11,9 @@ replace the physical checks below.
 - [ ] Check the host Frontier and selected-player SRAM tests. Inspect the
   `frontier/` captures in both integrated clock archives. Match the tested
   cartridge and corresponding source to the same commit.
+- [ ] Verify that Start from a winning result, New Game and Commander offer
+  Classic and New Game+ in the winning slot. Check Pathfinder, Frontier Off,
+  a locked charter, the direct signal map shortcut and an untouched family slot.
 - [ ] On hardware, use a fresh 0xAA1C profile and check a voluntary 20-point
   charter start, the Quest Log shortcut, hidden gate, rescue deadline,
   closed routes, duel contrast, Dawn choice and both forms of continuation.

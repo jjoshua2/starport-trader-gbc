@@ -5,7 +5,7 @@
 Game Boy Color / ModRetro Chromatic adaptation of Pieter Spronck's Palm OS **Space Trader 1.2.2**.
 
 **One cartridge.** Every player slot starts in Classic with 20 skill points.
-Winning at Utopia unlocks optional NG+ choices and Frontier for that player.
+Winning at Utopia unlocks New Game+ for that player, including optional Frontier expeditions.
 New captains default to Classic. A player can keep all bonus points unused.
 
 Run `make` with GBDK 4.6.0 for `build/starport-trader-preview.gbc`.
@@ -37,8 +37,11 @@ The market explains unavailable actions (unquoted, out of stock, none aboard, ex
 
 ## Optional Frontier campaign
 
-After one Utopia win, highlight **Rule** in New Commander, leave Classic
-selected and press **Select**. [The Broken Relay](docs/FRONTIER.md) adds
+After a Utopia victory, choose **Classic** for a 20-point replay or
+**New Game+** for earned points, challenges and optional expeditions.
+New Game+ opens on **Frontier**, with Pathfinder ready for the first
+trip. Left or Right toggles it off or on. Select compares charters.
+A reviews your setup. [The Broken Relay](docs/FRONTIER.md) adds
 four charters and six new worlds beyond a hidden gate. At a home port,
 press **Select, Down** for the expedition or use **Start** in the Quest Log.
 Frontier records and equipment licenses belong to the selected player.

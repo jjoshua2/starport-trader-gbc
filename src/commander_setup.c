@@ -3,7 +3,7 @@
  * contains the dossier, rankings, equipment and career result screens. */
 #ifdef ST_ACHIEVEMENT_REVIEW
 #pragma bank 95
-/* The expanded editor has a sixth rule row, variable budget and guide. */
+/* New Game+ adds challenge and expedition rows to the same skill editor. */
 #include "ui_controls.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
@@ -23,8 +23,13 @@
 void st_refresh_setup_limits(void) ST_MAIN_BANKED {
     uint8_t i,total=0u;
     st_main_setup_budget=st_ach_live_setup_options(&st_main_setup_max_difficulty,&st_main_setup_choices);
+    if(st_main_setup_choices==1u)st_desk.plus=0u;
+    if(!st_desk.plus){
+        st_main_setup_budget=20u;st_main_setup_choices=1u;
+        st_desk.chosen=0u;
+        if(st_main_setup_selection>=5u)st_main_setup_selection=0u;
+    }
     if(!(st_main_setup_choices&(1u<<st_main_setup_choice)))st_main_setup_choice=0u;
-    if(st_main_setup_choices==1u && st_main_setup_selection==5u)st_main_setup_selection=4u;
     if(st_main_setup_difficulty>st_main_setup_max_difficulty)st_main_setup_difficulty=st_main_setup_max_difficulty;
     for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
     if(total>st_main_setup_budget)memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
@@ -32,6 +37,7 @@ void st_refresh_setup_limits(void) ST_MAIN_BANKED {
 /* Commit resets the next editor, never a canceled edit or the live game.
  * Extra points and challenge rules require an explicit choice each career. */
 void st_setup_next_captain(void) ST_MAIN_BANKED {
+    st_desk.plus=st_desk.chosen=st_desk.preferred=0u;
     st_main_setup_choice=st_main_setup_scenario=st_main_setup_selection=0u;
     memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
 }
@@ -40,17 +46,18 @@ uint8_t st_setup_valid(void) ST_MAIN_BANKED {
     for(i=0u;i<4u;i++)total+=st_main_setup_skills[i];
     return total>=20u && total<=st_main_setup_budget && st_main_setup_difficulty<=st_main_setup_max_difficulty;
 }
-/* Keep the sixth row and fixed levels in the editor bank. Changing
- * a rule can change both rows, so request a full redraw in that case. */
+/* Screen order is skills, rule, level, Frontier. Classic skips both
+ * optional rows. Only refresh the full panel when the help layout changes. */
 uint8_t st_edit_setup(uint8_t key,uint8_t previous) ST_MAIN_BANKED {
-    if(st_main_setup_choices!=1u){
-        /* Preserve the quick UP-from-Pilot route to Level. Rules is
-         * inserted between Engineer and Level, not after Level. */
-        if(key & J_UP)st_main_setup_selection=previous==4u?5u:previous==5u?3u:previous?previous-1u:4u;
-        if(key & J_DOWN)st_main_setup_selection=previous==3u?5u:previous==5u?4u:previous==4u?0u:previous+1u;
+    static const uint8_t up[]={6,0,1,2,5,3,4},down[]={1,2,3,5,6,4,0};
+    if(st_desk.plus){
+        if(key&J_UP)st_main_setup_selection=up[previous];
+        else if(key&J_DOWN)st_main_setup_selection=down[previous];
+        if(previous!=st_main_setup_selection &&
+           (previous==SETUP_FRONTIER || st_main_setup_selection==SETUP_FRONTIER))return 1u;
     }else{
-        if(key & J_UP)st_main_setup_selection=st_main_setup_selection?st_main_setup_selection-1u:4u;
-        if(key & J_DOWN)st_main_setup_selection=(uint8_t)((st_main_setup_selection+1u)%5u);
+        if(key&J_UP)st_main_setup_selection=previous?previous-1u:4u;
+        else if(key&J_DOWN)st_main_setup_selection=(previous+1u)%5u;
     }
     if(st_main_setup_selection<4u){
         if((key & J_LEFT) && st_main_setup_skills[st_main_setup_selection]>1u)st_main_setup_skills[st_main_setup_selection]--;
@@ -59,6 +66,7 @@ uint8_t st_edit_setup(uint8_t key,uint8_t previous) ST_MAIN_BANKED {
     }else{
         if(st_main_setup_selection==5u && (key & (J_LEFT|J_RIGHT))){
             st_main_setup_choice=st_ach_setup_next(st_main_setup_choices,st_main_setup_choice,(uint8_t)(key & J_RIGHT));
+            if(st_main_setup_choice)st_desk.chosen=F_NONE;
             return 1u;
         }
         if(st_main_setup_choice!=ST_SETUP_HARD_PLUS && st_main_setup_choice!=ST_SETUP_IMP_PLUS && st_main_setup_selection==4u){
@@ -128,22 +136,32 @@ void st_draw_setup_action_footer(uint8_t prompt) __banked {
 }
 static void shortcut(uint8_t selected,uint8_t remaining){
     uint8_t valid=remaining<=st_main_setup_budget-20u;
-    text_row(15u,selected==5u && !st_main_setup_choice?"Select: Frontier":selected==4u?"Select: Level guide":
+    text_row(15u,selected==SETUP_FRONTIER?
+        (st_main_setup_choice?"Set Rule to Standard":"Select: Charters"):selected==4u?"Select: Level guide":
         valid?"SEL: Name Start: OK":"Select: Name",ST_UI_INFO,1u);
+}
+static void edit_hint(uint8_t selected,uint8_t remaining){
+    const char *hint="Up/Dn Pick L/R Edit";
+    if(st_desk.plus && remaining>st_main_setup_budget-20u)hint="Assign at least 20";
+    else if(selected==SETUP_FRONTIER)hint=st_main_setup_choice?"Up twice for Rule":"L/R: On or Off";
+    else if(st_desk.plus && remaining)hint="Bonus pts optional";
+    text_row(16u,hint,ST_UI_INFO,1u);
 }
 static void setup_summary(uint8_t remaining){
     char text[21];uint8_t valid=remaining<=st_main_setup_budget-20u;
     sprintf(text,"Used: %u/%u Left: %u",(unsigned)(st_main_setup_budget-remaining),
         (unsigned)st_main_setup_budget,(unsigned)remaining);
     text_row(6u,text,valid?ST_UI_GOOD:ST_UI_CAUTION,0u);
-    text_row(13u,!valid?"Assign at least 20":remaining?"Bonus pts optional":"All points assigned",
+    if(!st_desk.plus)text_row(13u,!valid?"Assign at least 20":remaining?"Bonus pts optional":"All points assigned",
         !valid?ST_UI_CAUTION:ST_UI_INFO,1u);
     shortcut(st_main_setup_selection,remaining);
     st_draw_setup_action_footer(!valid?ST_SETUP_FOOTER_BLOCKED:
         (remaining||st_main_setup_choice)?ST_SETUP_FOOTER_REVIEW:ST_SETUP_FOOTER_CONFIRM);
 }
 static void setup_help(uint8_t selected){
-    const char *help=selected==5u?(!st_main_setup_choice?"NG+ expedition":"Review before start"):
+    static const char *const names[]={"No expedition","Pathfinder","Lifeline","Silent Cargo","Frontier Shield"};
+    const char *help=selected==SETUP_FRONTIER?(st_main_setup_choice?"Challenge active":names[st_desk.chosen]):
+        selected==5u?(st_desk.chosen?"Turns Frontier off":"Review before start"):
         selected==4u && (st_main_setup_choice==ST_SETUP_HARD_PLUS || st_main_setup_choice==ST_SETUP_IMP_PLUS)?
         "Fixed by challenge":selected==4u && st_main_setup_max_difficulty==3u?
         "Moon unlocks IMP.":skill_help[selected];
@@ -153,7 +171,11 @@ static void setup_help(uint8_t selected){
 static void setup_label(const uint8_t skills[4],uint8_t difficulty,uint8_t index,uint8_t selected){
     uint8_t y=index<4u?7u+index:index==5u?11u:12u;
     char text[21];
-    if(index==5u)sprintf(text,"%cRULE: %s",index==selected?'>':' ',rule_names[st_main_setup_choice]);
+    if(index==5u){
+        const char *rule=st_desk.chosen==F_SILENT?"Police State":
+            st_desk.plus && !st_main_setup_choice?"Standard":rule_names[st_main_setup_choice];
+        sprintf(text,"%cRULE: %s",index==selected?'>':' ',rule);
+    }
     else if(index<4u)sprintf(text,"%c%s:",index==selected?'>':' ',skill_names[index]);
     else sprintf(text,"%cLEVEL: %s",index==selected?'>':' ',level_names[st_ach_setup_level(st_main_setup_choice,difficulty)]);
     text_row(y,text,index==selected?ST_UI_HEADING:0u,0u);
@@ -175,7 +197,11 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     text_row(5u,text,0u,1u);
     for(i=0u;i<6u;i++)setup_label(skills,difficulty,i,selected);
     setup_summary(remaining);setup_help(selected);
-    text_row(16u,st_main_setup_choices==1u?"Up/Dn Pick L/R Edit":"Frontier: Rule + SEL",ST_UI_INFO,1u);
+    if(st_desk.plus){
+        sprintf(text,"%cFRONTIER: %s",selected==SETUP_FRONTIER?'>':' ',st_desk.chosen?"On":"Off");
+        text_row(13u,text,selected==SETUP_FRONTIER?ST_UI_HEADING:0u,0u);
+    }
+    edit_hint(selected,remaining);
 }
 /* Same-page edits touch only labels, gauges, summary and help. No art/font
  * upload, animation, full clear, new persistent RAM or save change. */
@@ -183,7 +209,10 @@ void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous
                      uint8_t selected,uint8_t remaining,uint8_t old_remaining) __banked {
     if(previous!=selected){setup_label(skills,difficulty,previous,selected);setup_help(selected);}
     setup_label(skills,difficulty,selected,selected);
-    if(remaining!=old_remaining)setup_summary(remaining);
+    if(remaining!=old_remaining){
+        setup_summary(remaining);
+        if(st_desk.plus)edit_hint(selected,remaining);
+    }
 }
 void st_draw_unused_points(void) __banked {
     uint8_t remaining=st_main_setup_points_remaining();
@@ -198,7 +227,11 @@ void st_draw_unused_points(void) __banked {
     sprintf(text,"%u point%s unused",(unsigned)remaining,remaining==1u?"":"s");
     text_row(7u,text,ST_UI_CAUTION,1u);
     text_row(9u,"Start without them?",0u,1u);
-    if(!st_desk.chosen && used==20u && st_main_setup_difficulty==4u && st_main_setup_choice==ST_SETUP_CLASSIC){
+    if(st_desk.chosen){
+        text_row(11u,"Frontier enabled",ST_UI_GOOD,1u);
+        text_row(12u,"Bonus points stay",ST_UI_INFO,1u);
+        text_row(13u,"available next run.",ST_UI_INFO,1u);
+    }else if(used==20u && st_main_setup_difficulty==4u && st_main_setup_choice==ST_SETUP_CLASSIC){
         text_row(11u,"THE PURIST",ST_UI_GOOD,1u);
 #ifdef ST_UI_FONT_PREVIEW
         st_ui_emphasize_text(5u,11u,"THE PURIST");

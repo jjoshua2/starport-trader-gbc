@@ -222,7 +222,7 @@ def explorer(c, from_title=True):
 
 def duplicate_name(args):
     with session(args,'retained-name-validation','--career-interface-full') as c:
-        open_title_menu(c.p);c.tap('select');c.tap('select');c.tap('select')
+        open_title_menu(c.p);c.tap('select');c.tap('up');c.tap('a');c.tap('select');c.tap('select')
         c.name('ABCDEFGHIJKLMNOPQRST');c.tap('a')
         c.expect('COMMANDER NAME','NAME ALREADY USED');c.snap('retained-name')
         c.name('');c.tap('a');c.expect('NAME REQUIRED')
@@ -261,7 +261,9 @@ def profile_context(args, kind, flag):
 
 def setup(args):
     with session(args,'setup-25-points','--career-interface-history') as c:
-        p=c.p;open_title_menu(p);c.measure('select','setup-entry',24)
+        p=c.p;open_title_menu(p);c.measure('select','career-choice',24)
+        c.expect('> NEW GAME+');c.measure('a','setup-entry',24)
+        c.tap('left');c.tap('down')
         c.expect('NEW COMMANDER','NG+ 25 points max','Used: 20/25 Left: 5')
         c.art('commission','commission_tiles.h');c.heading(0,3,'NEW COMMANDER')
         c.snap('optional');initial=c.picture()
@@ -275,11 +277,11 @@ def setup(args):
         expect_footer(p,'Continue','Edit');c.art('commission','commission_tiles.h')
         c.heading(0,0,'UNUSED SKILL POINTS');c.snap('unused-five')
         c.tap('b');assert c.picture()==initial
-        c.tap('up');c.tap('right');c.tap('right');c.expect('>LEVEL: IMPOSSIBLE')
+        c.tap('up');c.tap('up');c.tap('right');c.tap('right');c.expect('>LEVEL: IMPOSSIBLE')
         p.button_press('start');p.tick(120);p.button_release('start');p.tick(24)
         c.expect('UNUSED SKILL POINTS','THE PURIST','5 points unused')
         expect_footer(p,'Continue','Edit');c.snap('purist');c.tap('b')
-        c.tap('down');c.tap('select');c.tap('select');c.name(FULL_NAME);c.tap('a')
+        c.tap('down');c.tap('down');c.tap('select');c.tap('select');c.name(FULL_NAME);c.tap('a')
         for _ in range(5):c.tap('right')
         c.expect(FULL_NAME,'Used: 25/25 Left: 0','>PILOT: 10')
         assert read_console_span(p,4,0,20)==FULL_NAME
@@ -290,7 +292,7 @@ def setup(args):
         c.expect('Used: 24/25 Left: 1','>PILOT: 10','FIGHTER: 4')
         c.tap('down');c.tap('down');c.tap('right');c.tap('right')
         c.expect('Used: 25/25 Left: 0','>TRADER: 6');c.snap('full-width-25')
-        partial=c.picture();c.tap('b');c.tap('select');assert c.picture()==partial,'Full redraw differs from partial'
+        partial=c.picture();c.tap('b');c.tap('a');assert c.picture()==partial,'Full redraw differs from partial'
         c.tap('a');c.expect('START A NEW CAREER');c.tap('b');assert c.picture()==partial
         c.passive();c.report['checks']=['under20 blocked','optional5','Purist','held Start','25 total','10 per skill','redistribution','20-cell name','full/partial equality','all-bank isolation']
 
@@ -298,10 +300,11 @@ def setup(args):
 def rules(args):
     with session(args,'setup-all-rules','--career-interface-rules') as c:
         open_title_menu(c.p);c.tap('select')
-        sequence=('>FIGHTER: 5','>TRADER: 5','>ENGINEER: 5','>RULE: Classic','>LEVEL: NORMAL','>PILOT: 5')
+        c.tap('a');c.tap('down')
+        sequence=('>FIGHTER: 5','>TRADER: 5','>ENGINEER: 5','>RULE: Standard','>LEVEL: NORMAL','>FRONTIER: On','>PILOT: 5')
         for label in sequence:c.tap('down');c.expect(label)
-        c.tap('up');c.tap('up');c.expect('>RULE: Classic')
-        for rule in ('Classic','Hard+','Impossible+','Warzone','Trade Embargo','Police State','Wormhole Net'):
+        c.tap('up');c.tap('up');c.tap('up');c.expect('>RULE: Standard')
+        for rule in ('Standard','Hard+','Impossible+','Warzone','Trade Embargo','Police State','Wormhole Net'):
             c.expect('>RULE: '+rule);assert len('>RULE: '+rule)<=20
             if rule in ('Hard+','Impossible+'):
                 level='HARD' if rule=='Hard+' else 'IMPOSSIBLE'
@@ -310,7 +313,7 @@ def rules(args):
                 c.tap('up')
             c.snap('rule-'+rule.lower().replace(' ','-').replace('+','-plus'))
             c.tap('right')
-        c.expect('>RULE: Classic');c.passive()
+        c.expect('>RULE: Standard');c.passive()
 
 
 def rankings(args, kind):

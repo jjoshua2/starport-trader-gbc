@@ -54,6 +54,12 @@ def snap(p, label):
 def setup(p):
     open_title_menu(p)
     press(p, 'select')
+    if '> NEW GAME+' in screen_lines(p):
+        press(p,'a')
+        expect(p,'>FRONTIER: On')
+        press(p,'left')
+        expect(p,'>FRONTIER: Off')
+        press(p,'down')
     expect(p, 'NEW COMMANDER')
 
 
@@ -91,7 +97,7 @@ def gallery(source, fixture):
             select_bank(p,0,2)
             setup(p)
             untouched=cartridge(p)
-            press(p,'up')
+            press(p,'up');press(p,'up')
             before=expect(p,'>LEVEL: NORMAL','Select: Level guide')
             press(p,'select')
             for i,title in enumerate(('NORMAL','HARD','IMPOSSIBLE','BEGINNER','EASY')):
@@ -165,7 +171,7 @@ def main(source, fixture):
             expect_footer(p,'Continue','Edit')
             assert 'THE PURIST' not in rows
             press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21 Left: 1')
-            press(p,'up');press(p,'right');press(p,'right');expect(p,'>LEVEL: IMPOSSIBLE')
+            press(p,'up');press(p,'up');press(p,'right');press(p,'right');expect(p,'>LEVEL: IMPOSSIBLE')
             # Holding START must never accept the confirmation implicitly.
             p.button_press('start');p.tick(120);p.button_release('start');p.tick(30)
             expect(p,'UNUSED SKILL POINTS','THE PURIST','Eligible: win on','Impossible with 20')
@@ -173,16 +179,17 @@ def main(source, fixture):
             snap(p,'purist-confirm')
             press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21 Left: 1','>LEVEL: IMPOSSIBLE')
             # Title shortcut must not bypass the same unused-points prompt.
-            press(p,'b');open_title_menu(p);press(p,'start')
+            press(p,'b');press(p,'b');open_title_menu(p);press(p,'start')
+            expect(p,'> NEW GAME+');press(p,'a');press(p,'a')
             expect(p,'UNUSED SKILL POINTS','THE PURIST')
             press(p,'a');expect(p,'START A NEW CAREER')
             press(p,'b');expect(p,'NEW COMMANDER','Used: 20/21 Left: 1','>LEVEL: IMPOSSIBLE')
             assert cartridge(p)==untouched, 'cancelled allocations changed SRAM'
-            press(p,'down');press(p,'right');expect(p,'Used: 21/21 Left: 0')
+            press(p,'down');press(p,'down');press(p,'right');expect(p,'Used: 21/21 Left: 0')
             # A known name lets us test reuse after the next Classic start.
             press(p,'select');press(p,'select');expect(p,'COMMANDER NAME','COMMANDER')
             press(p,'a',settle=1200);expect(p,'NEW COMMANDER','COMMANDER')
-            press(p,'up');expect(p,'>LEVEL: IMPOSSIBLE')
+            press(p,'up');press(p,'up');expect(p,'>LEVEL: IMPOSSIBLE')
             expect_footer(p,'Confirm','Back')
             snap(p,'bonus')
             press(p,'a');expect(p,'START A NEW CAREER');press(p,'a',settle=6000)
@@ -244,16 +251,16 @@ def challenge(source, fixture):
         p=boot(rom)
         try:
             setup(p)
-            expect(p,'RULE: Classic','NG+ 21 points max')
+            expect(p,'RULE: Standard','NG+ 21 points max')
             untouched=cartridge(p)
             # Set ordinary Impossible, then select Hard+. Its effective
             # level must be Hard and the Purist hint must not appear.
-            press(p,'up');press(p,'right');press(p,'right')
+            press(p,'up');press(p,'up');press(p,'right');press(p,'right')
             expect(p,'>LEVEL: IMPOSSIBLE')
             press(p,'up');press(p,'right')
             expect(p,'>RULE: Hard+','LEVEL: HARD')
             # One victory must not expose Impossible+ yet.
-            press(p,'right');expect(p,'>RULE: Classic','LEVEL: IMPOSSIBLE')
+            press(p,'right');expect(p,'>RULE: Standard','LEVEL: IMPOSSIBLE')
             press(p,'right');expect(p,'>RULE: Hard+','LEVEL: HARD')
             expect_footer(p,'Review','Back')
             snap(p,'challenge-setup')
@@ -286,7 +293,7 @@ def challenge(source, fixture):
             assert any(row.startswith(rank_label+' / Day ') for row in rows),rows
             snap(p,'challenge-ranking')
             press(p,'b');press(p,'b');setup(p)
-            press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
+            press(p,'up');press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
             press(p,'right');expect(p,'>RULE: '+{'WARZONE':'Warzone','TRADE EMBARGO':'Trade Embargo','POLICE STATE':'Police State'}[offered])
             press(p,'a');expect(p,'CHALLENGE BRIEF',offered);press(p,'b');press(p,'left')
             press(p,'a');rows=expect(p,'HARD+ / NEW SCENARIO')
@@ -403,9 +410,9 @@ def impossible_plus(source, fixture):
             press(p,'down');classic_board=expect(p,'CAREER RANKINGS')
             press(p,'right');expect(p,'NG+ RANKINGS','1. EMPTY')
             press(p,'b');press(p,'b');setup(p)
-            expect(p,'NG+ 22 points max','Used: 20/22 Left: 2','RULE: Classic')
+            expect(p,'NG+ 22 points max','Used: 20/22 Left: 2','RULE: Standard')
             untouched=cartridge(p)
-            press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
+            press(p,'up');press(p,'up');press(p,'up');press(p,'right');expect(p,'>RULE: Hard+')
             press(p,'right');expect(p,'>RULE: Impossible+','LEVEL: IMPOSSIBLE')
             expect_footer(p,'Review','Back');snap(p,'impossible-plus-setup')
             press(p,'down');press(p,'left')
@@ -418,8 +425,8 @@ def impossible_plus(source, fixture):
             press(p,'b');expect(p,'NEW COMMANDER','Used: 20/22 Left: 2')
             assert cartridge(p)==untouched,'cancelled Impossible+ changed SRAM'
             # Spend both optional points; no unused-points dialog should follow.
-            press(p,'down');press(p,'right');press(p,'right')
-            expect(p,'Used: 22/22 Left: 0','All points assigned')
+            press(p,'down');press(p,'down');press(p,'right');press(p,'right')
+            expect(p,'Used: 22/22 Left: 0','FRONTIER: Off')
             expect_footer(p,'Review','Back');snap(p,'impossible-plus-full')
             press(p,'a');expect(p,'CHALLENGE BRIEF','IMPOSSIBLE+')
             press(p,'a');expect(p,'START A NEW CAREER','career in slot 3?')
@@ -473,7 +480,7 @@ def check_fifth_moon(p, won):
     setup(p)
     cap=25 if won else 24
     expect(p,f'NG+ {cap} points max',f'Used: 20/{cap} Left: {cap-20}')
-    press(p,'b')
+    press(p,'b');press(p,'b')
     return classic
 
 
@@ -640,7 +647,9 @@ def fifth_moon(source, fixture):
             cuts,_,count=capture(p,'a',stride(bank(p,3)),'Fifth moon',career=3,all_cuts=True,
                                  invalidated=symbols(source.with_suffix('.noi'))['st_save_invalidated'])
             assert len(cuts)==count+2  # all interruptions plus the two complete states
-            expect(p,'MOON CLAIMED')
+            expect(p,'MOON CLAIMED','Start: New Game+')
+            press(p,'start');expect(p,'> NEW GAME+','CLASSIC')
+            press(p,'b');expect(p,'MOON CLAIMED')
         finally:
             p.stop(save=False)
         classic=None

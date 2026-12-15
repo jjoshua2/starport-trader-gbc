@@ -129,6 +129,8 @@ class Run:
         p = self.p
         open_title_menu(p, settle=SETTLE)
         tap(p, "select")
+        if "> NEW GAME+" in screen_lines(p):
+            tap(p, "a"); tap(p, "left"); tap(p, "down")
         assert "NEW COMMANDER" in screen_lines(p), screen_lines(p)
         # Deliberately use a non-default allocation and an accepted name.
         tap(p, "left"); tap(p, "down"); tap(p, "right"); tap(p, "up")

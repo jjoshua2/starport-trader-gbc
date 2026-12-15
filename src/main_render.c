@@ -182,6 +182,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
                         st_main_game.game_over==ST_CAREER_RETIRED ? ST_MUSIC_RETIREMENT : ST_MUSIC_DEFEAT);
     else if(st_main_page==PAGE_TITLE || st_main_page==PAGE_SETUP || st_main_page==PAGE_NAME ||
 #ifdef ST_ACHIEVEMENT_REVIEW
+            st_main_page==PAGE_NEW_GAME || st_main_page==PAGE_CHARTERS ||
             st_main_page==PAGE_NG_RANKINGS || st_main_page==PAGE_BONUS_CONFIRM || st_main_page==PAGE_CHALLENGE_CONFIRM || st_main_page==PAGE_LEVEL_GUIDE ||
 #endif
             st_main_page==PAGE_RANKINGS || st_main_page==PAGE_SLOT_SELECT ||
@@ -244,7 +245,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
         !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u);
 #endif
 #ifdef ST_ACHIEVEMENT_REVIEW
-    if(st_main_page==PAGE_FRONTIER || st_main_page==PAGE_CHARTERS ||
+    if(st_main_page==PAGE_FRONTIER || st_main_page==PAGE_CHARTERS || st_main_page==PAGE_NEW_GAME ||
        (st_main_page==PAGE_ENDING && st_main_game.frontier.charter && !st_main_final_frames)){
         st_front_draw();return;
     }

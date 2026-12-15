@@ -72,6 +72,15 @@ uint8_t st_sram_training_complete(uint8_t expected_slot) __banked {
     DISABLE_RAM;
     return result;
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint8_t st_sram_frontier_menu(STFrontierRecord *out) __banked {
+    uint8_t result;
+    ENABLE_RAM;SWITCH_RAM(selected_slot);
+    result=st_save_frontier_menu(out,ST_SRAM_BASE);
+    DISABLE_RAM;
+    return result;
+}
+#endif
 uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked {
     uint8_t result;
     ENABLE_RAM; SWITCH_RAM(selected_slot);

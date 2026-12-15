@@ -141,6 +141,9 @@ uint8_t st_save_load_scores_slots(STHighScores *scores, const volatile uint8_t *
 /* Independent of the top three scores: record every completed career once.
  * Return 0 and a zero profile if no compatible slot exists. */
 uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile uint8_t *ram) ST_SAVE_BANKED;
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint8_t st_save_frontier_menu(STFrontierRecord *out,const volatile uint8_t *ram) ST_SAVE_BANKED;
+#endif
 /* Read one archived captain, without allocating a complete archive. */
 uint8_t st_save_load_legacy_entry(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position) ST_SAVE_BANKED;
 /* With no scores argument, retain the latest committed rankings.

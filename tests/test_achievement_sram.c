@@ -1066,6 +1066,7 @@ static void test_frontier_profile(void){
     static const uint8_t skills[]={5,5,5,5};
     STGame *g=&st_main_game;
     STProfileCarry profile;
+    STFrontierRecord preview;
     STProfileProgress progress;
     STHighScores old;
     STNGScores ranks;
@@ -1075,9 +1076,11 @@ static void test_frontier_profile(void){
     st_scores_clear(&scores);
     assert(st_ach_live_create(g,98201u,2u,skills,"FIRST"));
     assert(st_ach_live_save(g,&scores));
+    assert(!st_sram_frontier_menu(&preview));
     g->campaign.moon_bought=1u;g->current=ST_EVENT_UTOPIA;g->days=130u;
     assert(st_ach_live_finish(g,&scores,ST_CAREER_CHARTERED));
     assert(st_ach_live_save(g,&scores));
+    assert(st_sram_frontier_menu(&preview) && !preview.attempted);
     old=scores;
     assert(st_ach_live_create(g,98202u,4u,skills,"SURVEY"));
     assert(!st_front_begin(g,F_PATH,1u));
@@ -1092,6 +1095,9 @@ static void test_frontier_profile(void){
     assert(st_ach_live_save(g,&scores));
     assert(st_ach_live_load(g)==ST_RESTORE_OK && g->frontier.record.clears==1u);
     assert(st_sram_load_progress(&progress) && progress.completed==1u && progress.moon_victories==1u);
+    memcpy(before,ram,sizeof(ram));
+    assert(st_sram_frontier_menu(&preview) && preview.clears==1u);
+    assert(!memcmp(before,ram,sizeof(ram)) && !enabled);
     assert(st_ach_live_budget(&i)==21u);
     /* A later actual Utopia win is still a moon, without Purist or leaderboard credit. */
     assert(!st_front_fly(g,F_SPIRE));assert(!st_front_fly(g,F_CAIRN));
@@ -1124,6 +1130,7 @@ static void test_frontier_profile(void){
         select_player(i);st_main_saved_game_status=ST_SAVE_EMPTY;
         st_profile_capture(&profile);
         assert(!st_front_license(&profile.frontier,F_SURVEY));
+        assert(!st_sram_frontier_menu(&preview) && !preview.clears);
         assert(!st_save_has_slots(ram[i]));
     }
     puts("PASS: Frontier persists across Classic, protects ranks, buys licensed gear and counts only real moons");

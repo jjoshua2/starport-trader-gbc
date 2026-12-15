@@ -3,16 +3,26 @@
 ## Starting a charter
 
 Use the default game cartridge. Each new player starts in Classic.
-Earn one Utopia victory on the selected player slot. In New Commander,
-allocate at least 20 points, highlight **Rule** with **Classic** selected,
-and press **Select**. Use Up and Down to compare charters. A chooses the
-highlighted charter, B returns to setup. Confirm any unused points and
-career replacement as usual.
+Win at Utopia to unlock **New Game+** in that player slot. Press Start on
+the result, or open the Career Menu and use Start (New Game) or Select
+(Commander). All three paths offer the same choice.
+
+- **Classic** keeps the original rules and 20 points.
+- **New Game+** opens on **Frontier** with Pathfinder ready for the first
+  expedition. Left or Right toggles Frontier. Select opens the charter list.
+  Use Up and Down to compare missions, A to choose, or B to cancel.
+
+Down goes to Pilot and Up goes to Level. Allocate at least 20 points.
+A or Start reviews your setup. Confirm any unused points and replacement
+of an existing career. Back returns to the previous step without writing
+a new save.
 
 The same starting ship, 1,000 credits, earned budget and 25-point ceiling
 apply. The five original difficulty levels are supported. Silent Cargo
 sets Police State. Other charters use ordinary rules. Hard+, Impossible+
-and selectable scenarios remain separate.
+and selectable scenarios turn Frontier off. To re-enable it, set Rule to
+Standard, then switch Frontier on. A 20-point Standard run with Frontier
+off still qualifies for Classic scoring.
 
 | Charter | Opens after | Required evidence | First clear |
 | --- | --- | --- | --- |
@@ -28,7 +38,10 @@ Starting another captain resets standing, stock, relationships and jobs.
 
 ## The crossing
 
-Trace the Warden beacon. The map selects the signal system, an ordinary
+A lost crew sends an unknown signal. Press B to trade first. Return to
+the starting port and press **Select, Down** whenever you are ready.
+The race starts when you confirm the trace. Press **A** on the located
+signal to see the destination on the galaxy map, an ordinary
 reachable neighbor of the starting port. Fly there and use **Select, Down**
 from port or **Start** in the Quest Log. Publishing gives Free Captains
 standing. Reaching the claim in two jumps and publishing also secures

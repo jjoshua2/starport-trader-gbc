@@ -6,8 +6,11 @@
 
 [The Broken Relay](FRONTIER.md) adds an optional four-charter campaign
 to the same cartridge as Classic. Start in Classic with 20 points.
-A Utopia victory opens optional rules, bonus points and Frontier in that
-player slot. The next captain defaults to a 20-point Classic career.
+A Utopia victory opens a choice of Classic or New Game+ in that slot.
+New Game+ highlights the Frontier toggle and suggests the first unfinished
+charter, starting with Pathfinder. Bonus points remain optional. Classic
+replays use 20 points and skip expansion setup. The signal can wait while
+the captain trades. Once traced, A opens the galaxy map on its target.
 All modes share schema 0xAA1C. Schema 19 remains a regression fixture only.
 
 Measured against integrated main at `9ac347f9` with the production clock.

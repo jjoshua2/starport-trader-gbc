@@ -393,6 +393,7 @@ static void request_new_reviewed(void){
 static void request_new(void){
 #ifdef ST_ACHIEVEMENT_REVIEW
     uint8_t choice=st_main_setup_choice;
+    if(st_main_page!=PAGE_SETUP && st_choose_career()){draw();return;}
     st_refresh_setup_limits();
     if(!st_setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
     if(choice){
@@ -486,7 +487,6 @@ static void press(uint8_t key){
     {
         uint8_t event=st_front_key(key);
         if(event){
-            if(event==FD_START){request_new_reviewed();return;}
             if(event==FD_SAVE)save_active();
             if(event==FD_FINISH && st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_RETIRED))
                 save_result(ST_AUDIO_RETIRE);
@@ -576,6 +576,7 @@ static void press(uint8_t key){
         if(key & J_START)request_new();
         else if(key & J_SELECT){
 #ifdef ST_ACHIEVEMENT_REVIEW
+            if(st_choose_career()){draw();return;}
             st_refresh_setup_limits();
 #endif
             st_main_page=PAGE_SETUP;draw();}
@@ -645,7 +646,8 @@ static void press(uint8_t key){
                 memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
                 st_main_setup_name[0]=0;
 #ifdef ST_ACHIEVEMENT_REVIEW
-                st_main_setup_choice=st_main_setup_scenario=setup_scenario_seed_valid=0u;
+                st_setup_next_captain();
+                setup_scenario_seed_valid=0u;
                 st_refresh_setup_limits();
 #endif
             }
