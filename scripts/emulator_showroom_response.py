@@ -19,7 +19,8 @@ from profile_startup import symbols
 
 FIXTURES = ("--ship-quote-clean", "--equipment-overview")
 HULLS = 10
-SETTLE = 116  # Resting showroom after both pulses and the hangar glint.
+SETTLE = 116  # Resting showroom after both pulses, before the rail lights.
+PULSE_SAMPLE = 90
 YARD_SETTLE = 40  # The parent menu has its own idle lights, no meters.
 
 
@@ -135,7 +136,7 @@ def check_beetle(p, reduced):
     first = pixels(p)[80*160*3:]
     original = planes(p)
     moving = set()
-    for _ in range(90):
+    for _ in range(PULSE_SAMPLE):
         p.tick(1, render=True)
         assert planes(p) == original
         actual = pixels(p)[80*160*3:]
@@ -167,7 +168,9 @@ def collect(rom, planner, fixture, reduced, output=None):
                 if not panel and hull == 4 and fixture == "--ship-quote-clean":
                     press(p, "down", settle=12 if EXPECT_FAST else 19)
                     check_beetle(p, reduced)
-                    p.tick(SETTLE)
+                    # Count the observed pulse frames toward the same
+                    # quiet reference window used for every other hull.
+                    p.tick(SETTLE - PULSE_SAMPLE)
                 else:
                     slow(p, "down")
         assert len(states) == 2 * HULLS

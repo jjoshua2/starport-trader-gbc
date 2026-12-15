@@ -107,6 +107,11 @@ def run(args, case):
             pos = names["st_main_" + name][1]
             return p.memory[1, pos] if pos >= 0xd000 else p.memory[pos]
 
+        # Compare resting portraits after the skill pulse and before the
+        # next blink or badge light. These intervals use display frames
+        # on both clock policies. The map keeps its original settle time.
+        rest = 110 if case == "portrait" else 90 * SCALE
+
         def tap(key, settle=90 * SCALE):
             press(p, key, settle=settle)
             assert_speed(p)
@@ -162,7 +167,7 @@ def run(args, case):
                 tap("b")
                 assert value("page") == 4 and value("map_local") == 1
             else:
-                tap("select"); tap("left")
+                tap("select"); tap("left", rest)
                 assert value("page") == 36 and value("roster_selected") == 0
                 assert read_console_span(p, 10) == "Ship skills Now>Hire"
             assert live() == game and cartridge(p) == original
@@ -178,7 +183,7 @@ def run(args, case):
             record["contrast"] = overlay(p, before, role)
             failed = check_fault(); snap("failed")
             cold(failed, "recover-old-copy")
-            tap("b")
+            tap("b", rest)
             assert value("page") == page
             restored = (planes(p), pixels(p))
             if restored != before:
@@ -195,11 +200,24 @@ def run(args, case):
             snap("restored")
             # Repeat at another audio/animation phase before retrying.
             # Check both VRAM planes, even if a tile looks unchanged.
-            p.tick(11)
+            if case == "portrait":
+                for _ in range(120):
+                    p.tick(1, render=True)
+                    if p.memory[0xff40] & 2 and pixels(p) != before[1]:
+                        break
+                else:
+                    raise AssertionError("Missing portrait activity before save")
+                p.tick(2, render=True)
+                assert pixels(p) != before[1]
+                assert planes(p) == before[0]
+            else:
+                p.tick(11)
             trigger()
             assert len(attempts) == 2
+            # Start interrupts the idle overlay. The warning must leave
+            # the original resting pixels intact even on this path.
             overlay(p, before, role)
-            tap("b")
+            tap("b", rest)
             assert value("page") == page and (planes(p), pixels(p)) == before
             assert check_fault() == failed
             trigger()
