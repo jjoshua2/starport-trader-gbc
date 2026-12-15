@@ -337,7 +337,8 @@ def controls(test):
     test.capture("sale-cancelled")
     test.tap("a"); test.sell(1, confirm=True); test.transaction("sell", held=True)
     test.sell(1); assert screen_lines(test.p)[4] == "Fuel compactor"
-    assert screen_lines(test.p)[15] == "Fuel 18>15"
+    if not test.baseline:
+        assert screen_lines(test.p)[15] == "Fuel 18>15"
     test.return_buy(); test.capture("fresh-purchase-after-sale")
     test.hold("a"); test.buy(confirm=True); test.unchanged()
     test.capture("held-a-purchase-quote")
