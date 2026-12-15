@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib, json, re, shutil, subprocess, sys
 from emulator_clock_policy import speed_matches
-from emulator_defeat_test import (boot, press, screen_lines, open_hub_option,
+from emulator_defeat_test import (boot, press, screen_lines, open_title_menu, open_hub_option,
                                   terminal_data, terminal_scene_data, terminal_hud,
                                   preview_font_active, font_preview_data,
                                   glyph_address, EMPHASIS_BASE)
@@ -42,6 +42,61 @@ def check_heading(p):
         _, expected=font_preview_data()
         address=glyph_address(p,EMPHASIS_BASE)
         assert bytes(p.memory[0,address:address+len(expected)])==expected, "Stale medium heading patterns"
+
+
+def activity(rom,planner,path,tech,out,reduced=False):
+    """Check actual LCD pixels, including both edges of the idle interval."""
+    from PIL import ImageChops
+    local=fixture(rom,planner,path,f"dock-tech-{tech}")
+    p=boot(local)
+    try:
+        if reduced:
+            open_title_menu(p)
+            for key in ("right","a","b"):press(p,key)
+        press(p,"a",settle=100)
+        assert terminal_scene_data(p)==terminal_data(tech=tech)
+        still=p.screen.image.convert("RGB")
+        saved=cartridge(p)
+        assert not p.memory[0xff40]&2
+        # Include all sign cells, even the gaps between letters. The
+        # notice may contain arbitrary arrival, service or bounty text.
+        protected=[(0,0,160,24),(0,48,160,56),(0,88,160,144)]
+        protected.extend((8*x,24+8*y,8*(x+w),32+8*y)
+                         for x,y,w in terminal_data(tech=tech)[2])
+        variants=set()
+        active=False
+        passes=0
+        for frame in range(540 if not reduced else 360):
+            p.tick(1,render=True)
+            image=p.screen.image.convert("RGB")
+            diff=ImageChops.difference(still,image)
+            moving=bool(p.memory[0xff40]&2)
+            if reduced:
+                assert not moving and diff.getbbox() is None,(tech,frame)
+                continue
+            if moving and not active:
+                passes+=1
+                start=frame
+            active=moving
+            if diff.getbbox():
+                for rect in protected:
+                    assert not diff.crop(rect).getbbox(),(tech,frame,rect)
+            if moving:
+                assert not any(p.memory[0xfe00+i*4] for i in range(2,40))
+                if passes==2:
+                    if diff.getbbox():variants.add(image.tobytes())
+                    if frame==start+30:image.save(out/f"tech-{tech}-active.png")
+                if passes==4 and frame==start+30:
+                    press(p,"down",settle=3)
+                    assert "> NAVIGATOR" in screen_lines(p) and not p.memory[0xff40]&2
+                    break
+            elif passes==2 and frame==start+70:
+                assert diff.getbbox() is None,tech
+        if not reduced:
+            assert passes==4 and len(variants)>=3,(tech,passes,len(variants))
+        assert cartridge(p)==saved
+        print(f"PASS: T{tech} idle, reduced={reduced}, {len(variants)} local frames",flush=True)
+    finally:p.stop(save=False)
 
 
 def native_port(rom,planner,path,tech,out):
@@ -261,6 +316,10 @@ def main(rom,planner,out):
     Path("build/smoke").mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(prefix="frontier-port-") as d:
         path=Path(d)
+        for tech in range(8):
+            activity(rom,planner,path,tech,out)
+            activity(rom,planner,path,tech,out,reduced=True)
+        if "--activity-only" in sys.argv:return
         results={str(tech):native_port(rom,planner,path,tech,out) for tech in range(8)}
         damage(rom,planner,path,out)
         government_results=governments(rom,planner,path,out)

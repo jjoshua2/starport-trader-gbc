@@ -65,12 +65,22 @@ int main(int argc,char **argv){
     { int result=st_test_tracked_names_command(argc,argv,&achievement);if(result>=0)return result; }
     { int result=st_test_career_interface_command(argc,argv);if(result>=0)return result; }
     { int result=st_test_commerce_command(argc,argv);if(result>=0)return result; }
-    if(!strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10") ||
+    uint8_t dock=!strncmp(argv[1],"--dock-tech-",12u) &&
+        argv[1][12]>='0' && argv[1][12]<='7' && !argv[1][13];
+    if(dock || !strcmp(argv[1],"--campaign-quest-overflow") || !strcmp(argv[1],"--campaign-quest-overflow10") ||
        !strcmp(argv[1],"--ship-quote-clean") || !strcmp(argv[1],"--equipment-overview") ||
        !strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){
         if(!st_game_new(&game,83837UL,2u) ||
            !st_ach_capture_start(&achievement,&game,20u))return 1;
-        if(!strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){
+        if(dock){
+            uint8_t tech=(uint8_t)(argv[1][12]-'0'),world;
+            for(world=0u;world<ST_SYSTEMS;world++)
+                if(game.galaxy.systems[world].market.tech==tech)break;
+            if(world>=ST_SYSTEMS)return 1;
+            game.current=world;
+            st_game_mark_visited(&game,world);
+            st_game_quotes(&game);
+        }else if(!strcmp(argv[1],"--ship-transfer-two") || !strcmp(argv[1],"--ship-transfer-three")){
             if(!st_test_ship_transfer_fixture(&game,!strcmp(argv[1],"--ship-transfer-two")?2u:3u))return 1;
             /* The helper really purchased this hull before earning Og's
              * rewards. Record that accepted ship event through the same
