@@ -8,6 +8,7 @@
 #include "achievement_live.h"
 #include "audio.h"
 #include "map_projection.h"
+#include "galaxy_render.h"
 #include "sram_gb.h"
 #include "cargo_quests.h"
 #include "local_chart_prepare.h"
@@ -30,19 +31,45 @@ void st_front_resume(void) ST_GAME_BANKED {
 uint8_t st_front_launch(void) ST_GAME_BANKED {
     STProfileProgress p;
     uint8_t selected=ui.chosen;
-    ui.chosen=0u;
+    /* Keep the draft on a failed initial checkpoint. The successful
+     * checkpoint and the slot selector both reset it with the editor. */
     if(!selected)return 1u;
     return !st_main_setup_choice && st_sram_load_progress(&p) &&
            st_front_begin(&g,selected,p.moon_victories)==F_OK;
 }
-static void choose(void){
+/* Only a committed win in this slot opens the two-way career menu.
+ * Keep the draft separate from the resume target and from the saved game. */
+uint8_t st_choose_career(void) ST_GAME_BANKED {
+    if(!st_sram_frontier_menu(&ui.preview))return 0u;
+    ui.return_page=st_main_page;
+    ui.cursor=1u;
+    st_main_page=PAGE_NEW_GAME;
+    return 1u;
+}
+static uint8_t career_key(uint8_t key){
     uint8_t i;
-    if(!st_ach_live_load(&g))return;
-    tab(FD_STORY);
-    for(i=1;i<=4u;i++)if(st_front_allowed(&f.record,i) && !(f.record.clears&F_BIT(i))){
-        ui.cursor=i-1u;break;
+    if(key&J_B)st_main_page=ui.return_page;
+    else if(key&(J_UP|J_DOWN|J_LEFT|J_RIGHT))ui.cursor^=1u;
+    else if(key==J_A || key==J_START){
+        if(ui.cursor!=ui.plus){
+            ui.plus=ui.cursor;
+            ui.preferred=F_PATH;
+            if(ui.plus){
+                for(i=F_PATH;i<=F_SHIELD;i++){
+                    if(st_front_allowed(&ui.preview,i) && !(ui.preview.clears&F_BIT(i))){
+                        ui.preferred=i;break;
+                    }
+                }
+            }
+            ui.chosen=ui.plus?ui.preferred:F_NONE;
+            st_main_setup_selection=ui.plus?SETUP_FRONTIER:0u;
+            st_main_setup_choice=ST_SETUP_CLASSIC;
+        }
+        st_refresh_setup_limits();
+        st_main_page=PAGE_SETUP;
     }
-    st_main_page=PAGE_CHARTERS;
+    st_audio_play(key&J_B?ST_AUDIO_CANCEL:key&(J_A|J_START)?ST_AUDIO_CONFIRM:ST_AUDIO_MOVE);
+    return FD_DRAW;
 }
 /* Choice, preview and confirm all use the same action ID. */
 uint8_t st_front_choices(uint8_t i) ST_GAME_BANKED {
@@ -90,8 +117,7 @@ static uint8_t action(void){
 }
 static void cycle(uint8_t down){
     uint8_t n=1u;
-    if(st_main_page==PAGE_CHARTERS)n=4u;
-    else if(ui.tab==FD_STORY){
+    if(ui.tab==FD_STORY){
         while(n<3u && st_front_choices(n)!=255u)++n;
     }else if(ui.tab==FD_MAP)n=F_PORTS;
     else if(ui.tab==FD_MARKET)n=ST_GOODS;
@@ -131,7 +157,10 @@ static uint8_t execute(uint8_t a){
         if(!rc){
             if(a==F_INVESTIGATE){
                 g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_FRONTIER;
-                st_main_target=f.gate;
+                st_main_target=st_main_tracked_world=f.gate;
+#ifdef ST_LOCAL_PRECACHE_PREVIEW
+                st_local_precache_validate(&g,st_main_tracked_world);
+#endif
             }
             tab(FD_STORY);
         }
@@ -139,23 +168,45 @@ static uint8_t execute(uint8_t a){
     return rc;
 }
 static uint8_t charter_key(uint8_t key){
-    if(key==J_B){st_main_page=PAGE_SETUP;return FD_DRAW;}
-    if(key&(J_UP|J_DOWN|J_LEFT|J_RIGHT))cycle(key&(J_DOWN|J_RIGHT));
-    else if(key==J_A && st_front_allowed(&f.record,ui.cursor+1u) && st_setup_valid()){
-        ui.chosen=ui.cursor+1u;st_main_page=PAGE_SETUP;return FD_START;
-    }
+    if(key&J_B){st_main_page=PAGE_SETUP;st_audio_play(ST_AUDIO_CANCEL);return FD_DRAW;}
+    if(key&(J_UP|J_DOWN|J_LEFT|J_RIGHT)){
+        /* All four charters can be inspected, independent of the last
+         * captain's map visibility, ship location or selected tab. */
+        ui.cursor=(ui.cursor+(key&(J_DOWN|J_RIGHT)?1u:3u))%4u;
+        st_audio_play(ST_AUDIO_MOVE);
+    }else if(key==J_A && st_front_allowed(&ui.preview,ui.cursor+1u)){
+        ui.chosen=ui.preferred=ui.cursor+1u;
+        st_main_page=PAGE_SETUP;
+        st_audio_play(ST_AUDIO_CONFIRM);
+    }else if(key==J_A)st_audio_play(ST_AUDIO_DENIED);
     return FD_DRAW;
 }
 uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
     uint8_t a,rc;
+    if(st_main_page==PAGE_NEW_GAME)return career_key(key);
     if(st_main_page==PAGE_CHARTERS)return charter_key(key);
     if(st_main_page!=PAGE_FRONTIER){
-        if(st_main_page==PAGE_SETUP || st_main_page==PAGE_TITLE ||
-           ((st_main_page==PAGE_RESTART || st_main_page==PAGE_BONUS_CONFIRM) && (key&J_B)))ui.chosen=0u;
-        if(st_main_page==PAGE_SETUP && st_main_setup_selection==5u && !st_main_setup_choice &&
-           st_main_setup_choices!=1u && key==J_SELECT){
-            if(st_setup_valid())choose();else st_audio_play(ST_AUDIO_DENIED);
-            return FD_DRAW;
+        if(st_main_page==PAGE_SETUP && st_main_setup_max_difficulty==4u){
+            if(key&J_B){
+                ui.cursor=ui.plus;
+                st_main_page=PAGE_NEW_GAME;
+                st_audio_play(ST_AUDIO_CANCEL);
+                return FD_DRAW;
+            }
+            if(ui.plus && st_main_setup_selection==SETUP_FRONTIER){
+                if(key==J_SELECT && !st_main_setup_choice){
+                    ui.cursor=ui.preferred-1u;st_main_page=PAGE_CHARTERS;
+                    st_audio_play(ST_AUDIO_CONFIRM);return FD_DRAW;
+                }
+                if(key&(J_LEFT|J_RIGHT|J_SELECT)){
+                    if(st_main_setup_choice)st_audio_play(ST_AUDIO_DENIED);
+                    else{
+                        ui.chosen=ui.chosen?F_NONE:ui.preferred;
+                        st_audio_play(ST_AUDIO_MOVE);
+                    }
+                    return FD_DRAW;
+                }
+            }
         }
         if(f.charter && ((st_main_page==PAGE_PORT_REPORT && key==J_DOWN) ||
            (st_main_page==PAGE_QUEST_LOG && key==J_START))){
@@ -178,7 +229,17 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
         else if(key==J_SELECT && ui.tab==FD_MARKET)ui.sell^=1u;
         else if(key==J_A){
             a=action();
-            if(a==255u){if(f.here)tab(FD_MAP);else st_main_page=ui.return_page;}
+            if(a==255u){
+                if(f.here)tab(FD_MAP);
+                else{
+                    /* Like the Quest Log map shortcut, only preview the named
+                     * world. The normal Navigator still owns travel and cost. */
+                    st_main_target=f.stage==F_LEAD?f.origin:f.gate;
+                    st_main_quest_map_return=ui.return_page==PAGE_QUEST_LOG;
+                    st_main_jump_mode=st_main_map_local=0u;st_map_view_reset();
+                    st_main_page=PAGE_MAP;
+                }
+            }
             else if(a==FC_FLY || a==FC_BUY || a==FC_SELL || f.foe){
                 if((a==FC_FLY && !f.here) || a==F_RETREAT)ui.confirm=1u;
                 else goto commit;

@@ -103,7 +103,7 @@ def package(rom, tested_sha, ram, output, captures, commit="HEAD"):
             f"{sha((stage / name).read_bytes())}  {name}\n"
             for name in (GAME_ROM, "source.zip")))
         (stage / "STATUS.txt").write_text(
-            "Starport Trader pre-v1. Start in Classic. After winning a moon, use Rule + Select for Frontier.\n"
+            "Starport Trader pre-v1. Start in Classic. After winning a moon, choose New Game+ and switch Frontier on or off.\n"
             "Native integrated controller tests passed on this ROM at production CGB double speed.\n"
             "Physical Chromatic testing, visual approval and balance acceptance remain pending.\n"
             "Use a new emulator save or backed-up disposable compatible cartridge.\n"

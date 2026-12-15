@@ -950,8 +950,8 @@ uint8_t st_save_load_status_scores_slots(STHighScores *scores,const volatile uin
 uint8_t st_save_load_scores_slots(STHighScores *scores,const volatile uint8_t *ram) ST_SAVE_BANKED {
     return st_save_load_status_scores_slots(scores,ram)!=ST_SAVE_EMPTY;
 }
-uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile uint8_t *ram) ST_SAVE_BANKED {
-    uint8_t index=newest_slot(ram,0),i;
+static uint8_t progress_at(STProfileProgress *progress,const volatile uint8_t *ram,uint8_t index){
+    uint8_t i;
     const volatile uint8_t *src;
     memset(progress,0,sizeof(*progress));
     if(index==ST_SAVE_NO_SLOT)return 0;
@@ -967,6 +967,23 @@ uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile u
     for(i=0u;i<sizeof(progress->wins_by_level);i++)progress->wins_by_level[i]=src[7u+i];
     return 1;
 }
+uint8_t st_save_load_progress_slots(STProfileProgress *progress,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    return progress_at(progress,ram,newest_slot(ram,0));
+}
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Inspect the same CRC-selected record as the winning profile. Browsing
+ * must neither repair a slot nor replace the live captain or achievements. */
+uint8_t st_save_frontier_menu(STFrontierRecord *out,const volatile uint8_t *ram) ST_SAVE_BANKED {
+    STProfileProgress progress;
+    uint8_t index=newest_slot(ram,0),i;
+    const volatile uint8_t *src;
+    memset(out,0,sizeof(*out));
+    if(!progress_at(&progress,ram,index) || !progress.moon_victories)return 0u;
+    src=&ram[(uint16_t)ST_SAVE_FIELD_OFFSET(index,frontier.record)];
+    for(i=0;i<sizeof(*out);++i)((uint8_t *)out)[i]=src[i];
+    return 1u;
+}
+#endif
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 uint8_t st_save_read_legacy_entry_at(STLegacyEntry *entry,const volatile uint8_t *ram,uint8_t position,uint8_t index) ST_SAVE_BANKED {
     uint8_t i,count,ship_level;

@@ -62,17 +62,35 @@ class Expedition:
 
     def start(self, charter):
         open_title_menu(self.p)
-        self.press("select", "up", "left", "left", "up", "select")
+        self.press("start")
+        self.expect("CLASSIC", "> NEW GAME+", "Optional Frontier")
+        self.capture("new-game")
+        self.press("a")
+        self.expect(">FRONTIER: On", charter, "Select: Charters")
+        self.capture("ng-"+charter.split()[0])
+        self.press("up", "left", "left", "down", "select")
         self.expect(charter)
         self.capture(charter.split()[0])
-        self.press("a", "a")
+        self.press("a")
+        self.expect(">FRONTIER: On", charter)
+        self.press("a")
+        self.expect("UNUSED SKILL POINTS", "Frontier enabled")
+        self.press("a")
         self.expect("START A NEW CAREER")
         self.press("a", wait=1200)
-        self.expect(charter, "Trace signal")
+        self.expect(charter, "Trace signal", "Unknown signal")
+        self.capture("signal-"+charter.split()[0])
+        self.press("b")
+        self.expect("SELECT: PORT INFO")
+        self.press("select", "down")
+        self.expect("Trace signal")
         self.press("a", "a")
         self.expect("Signal located")
         target = self.rows()[6]
-        self.press("b", "b", "a")
+        self.expect("A: Map")
+        self.press("a", wait=150)
+        self.expect("GALAXY MAP")
+        self.press("a", wait=150)
         self.expect("Target: " + target)
         self.press("a", wait=450)
         for _ in range(30):
@@ -90,7 +108,7 @@ class Expedition:
         self.press("b", "b")
         self.expect("PORT REPORT")
         self.press("down", "a", "a", "a", "a")
-        self.expect("Haven / Mission", "Commit cuts gate")
+        self.expect("Haven / Mission", "Rescue shuts gate")
         self.capture("haven")
         self.press("a", "a")
         self.expect("Gate severed")
@@ -109,6 +127,24 @@ class Expedition:
 
     def path(self):
         self.start("Pathfinder")
+        # The sector map filters destinations. Its cursor rules must never
+        # apply to the next captain's list of charters, even before reboot.
+        self.press("right")
+        self.expect("Haven / Map")
+        self.p.button_press("start")
+        self.p.tick(300)
+        self.p.button_release("start")
+        self.p.tick(300)
+        open_title_menu(self.p)
+        saved = bank(self.p, 2)
+        self.press("start", "a", "select")
+        self.expect("Pathfinder")
+        self.press("down")
+        self.expect("Lifeline")
+        self.press("up")
+        self.expect("Pathfinder")
+        self.press("b", "b", "b")
+        assert bank(self.p, 2) == saved
         self.reboot()
         self.expect("Gate severed", "Ember lost in 8")
         self.press("right", "right", "a", "a")
@@ -255,12 +291,48 @@ def first_career(rom):
         p.stop(save=False)
 
 
+def first_win(rom):
+    """Slot one has exactly one victory and no prior charter."""
+    p = boot(rom)
+    try:
+        open_title_menu(p)
+        before = [bank(p, i) for i in range(4)]
+        for key in ("start", "a"):
+            press(p, key, 100)
+        rows = screen_lines(p)
+        assert ">FRONTIER: On" in rows and "Pathfinder" in rows and "NG+ 21 points max" in rows, rows
+        p.screen.image.save(OUT / "first-win.png")
+        for key in ("select", "down", "down", "a"):
+            press(p, key, 100)
+        assert "Clear 1 charter" in screen_lines(p)
+        p.screen.image.save(OUT / "locked.png")
+        press(p, "b")
+        assert screen_lines(p) == rows
+        for key in ("select", "down", "a", "a", "a", "b"):
+            press(p, key, 100)
+        assert "Lifeline" in screen_lines(p), screen_lines(p)
+        for key in ("up", "up", "right", "down", "down", "right"):
+            press(p, key, 100)
+        assert ">FRONTIER: Off" in screen_lines(p) and "Set Rule to Standard" in screen_lines(p)
+        for key in ("up", "up", "left", "down", "down", "right"):
+            press(p, key, 100)
+        assert "Lifeline" in screen_lines(p)
+        for key in ("b", "up", "a"):
+            press(p, key, 100)
+        assert "Allocate 20 points" in screen_lines(p)
+        assert [bank(p, i) for i in range(4)] == before
+        print("PASS first win, locked charter, canceled replacement, incompatible rules and all four banks")
+    finally:
+        p.stop(save=False)
+
+
 def main(source, fixture):
     with TemporaryDirectory() as tmp:
         rom = Path(tmp) / "frontier.gbc"
         shutil.copyfile(source, rom)
         first_career(rom)
         shutil.copyfile(fixture, str(rom) + ".ram")
+        first_win(rom)
         run = Expedition(rom)
         try:
             run.path()
@@ -268,13 +340,16 @@ def main(source, fixture):
             run.silent()
             run.shield()
             open_title_menu(run.p)
-            run.press("select", "up", "left", "left", "up", "select", "up")
+            run.press("select", "a", "select", "up")
             run.expect("Master of four", "Cleared / replay", "Best ")
             run.capture("mastery")
             run.press("b")
-            run.expect(">RULE: Classic", "Used: 20/22", "Frontier: Rule + SEL")
+            run.expect(">FRONTIER: On", "Used: 20/22", "Pathfinder")
+            run.press("b", "up", "a")
+            run.expect("RULE: Classic", "Used: 20/20")
+            assert not any("FRONTIER" in row for row in run.rows())
             run.capture("classic-return")
-            run.press("a", "a")
+            run.press("a")
             run.expect("START A NEW CAREER")
             run.press("a", wait=1400)
             run.expect("Credits: 1000", "SELECT: PORT INFO")

@@ -55,26 +55,36 @@ static void score(const char *label,int32_t points){
 void st_front_hint(void) ST_GAME_BANKED {
     row(10u,"Down: Frontier",blue);
 }
+static void new_game(void){
+    row(0u,"      NEW GAME",ST_UI_HEADING);
+    st_front_banner(ui.cursor?0u:5u,0u);
+    row(5u,ui.cursor?"  CLASSIC":"> CLASSIC",ui.cursor?blue:ST_UI_HEADING);
+    line(6u,"  Original rules");
+    line(7u,"  20 skill points");
+    row(9u,ui.cursor?"> NEW GAME+":"  NEW GAME+",ui.cursor?ST_UI_HEADING:blue);
+    line(10u,"  Bonus points");
+    line(11u,"  Challenge rules");
+    line(12u,"  Optional Frontier");
+    row(14u," Frontier unlocked!",green);
+    line(16u,"  Up/down: Choose");
+    st_ui_action_footer(ST_CTL_SELECT,ST_CTL_BACK,7u);
+}
 static void setup(void){
-    static const char *const purpose[]={"Survey + diplomacy","Ship 3 food, 4 free","Smuggle 1 crystal","Named duel required"};
-    static const char *const rules[]={"Find two signatures","Rescue by jump 7","Avoid confiscation","Laser, 85+ hull"};
-    uint8_t c=ui.cursor+1u,bit=F_BIT(c),can=st_front_allowed(&f.record,c);
+    static const char *const purpose[]={"Survey Vale.","Deliver 3 food.","Smuggle a crystal.","Hunt the raider."};
+    static const char *const rules[]={"Negotiate a treaty.","Rescue by jump 7.","Evade inspection.","Win a duel at Spire."};
+    uint8_t c=ui.cursor+1u,bit=F_BIT(c),can=st_front_allowed(&ui.preview,c);
     char buf[32];
-    row(0u,"FRONTIER   /   NG+",ST_UI_HEADING);
+    row(0u,"NEW GAME+ / FRONTIER",ST_UI_HEADING);
     st_front_banner(c==4u?3u:c==2u?2u:0u,0u);
     sprintf(buf,"%u/4  %s",(unsigned)c,charters[c]);row(4u,buf,gold);
     row(5u,!can?(c==3u?"Clear 1 charter":"Clear 2 different"):
-        f.record.clears&bit?"Cleared / replay":f.record.attempted&bit?"Attempted / retry":"Available",can?green:red);
-    line(6u,purpose[ui.cursor]);line(7u,rules[ui.cursor]);
-    row(8u,c==3u?"Police State only":"Base difficulty",gold);
-    line(9u,"Commit cuts gate.");
-    line(10u,"All jumps count.");
-    line(11u,"Fail: no clear.");
-    line(12u,f.record.clears&bit?"Already earned":"First clear earns");
+        ui.preview.clears&bit?"Cleared / replay":ui.preview.attempted&bit?"Attempted / retry":"Available",can?green:red);
+    line(7u,purpose[ui.cursor]);line(8u,rules[ui.cursor]);
+    row(10u,c==F_SILENT?"Police State rules":c==F_LIFE?"Keep 4 bays free":c==F_SHIELD?"Laser and 85+ hull":"Two signatures",blue);
+    line(12u,ui.preview.clears&bit?"Already earned":"First clear earns");
     row(13u,gifts[c],green);
-    if(f.record.results&bit)score("Best ",f.record.best[ui.cursor]);
-    else line(14u,"No moon points");
-    row(15u,f.record.clears==15u?"Master of four":"1: Cargo  2: Shield",gold);
+    if(ui.preview.results&bit)score("Best ",ui.preview.best[ui.cursor]);
+    if(ui.preview.clears==15u)row(15u,"Master of four",gold);
     line(16u,"Up/down: Charter");
     st_ui_action_footer(can?ST_CTL_ACCEPT:ST_CTL_NONE,ST_CTL_BACK,7u);
 }
@@ -213,11 +223,11 @@ static void objective(void){
     }
     if(f.stage==F_WARNING){
         row(5u,"Ember sends an SOS",gold);
-        line(6u,"Commit cuts gate.");
+        line(6u,"Rescue shuts gate.");
         line(7u,"Ember lost: jump 8");
         line(8u,"All voyages count.");
         line(9u,f.charter==F_SHIELD?"Ore ban / Raiders":"Medicine export ban");
-        line(10u,"Back out via map.");
+        line(10u,"B: Map to go home");
         return;
     }
     if(!f.ember && f.turns)count(5u,"Ember lost in",f.turns,gold);
@@ -266,12 +276,13 @@ static void objective(void){
 }
 static void home(void){
     uint8_t lead=f.stage==F_LEAD;
-    row(5u,lead?"Warden beacon":f.stage==F_SCAN?"Signal located":"Gate site",gold);
+    row(5u,lead?"Unknown signal":f.stage==F_SCAN?"Signal located":"Gate site",gold);
     line(6u,st_system_names[lead?f.origin:f.gate]);
     if(lead){
-        line(7u,"Trace a lost crew.");
-        line(8u,rival());line(9u,"Races for the claim");
-        line(10u,"Win race in 2 jumps");
+        line(7u,"A lost crew calls");
+        line(8u,"from a hidden gate.");
+        line(9u,g.current==f.origin?"B: Trade first":"Return here to scan.");
+        line(10u,"2 jumps once traced");
     }else if(f.stage==F_SCAN){
         count(7u,"Claim lost in",f.race,gold);
         line(8u,f.charter==F_SHIELD?"Rival wants control":"Share: Free pact");
@@ -285,8 +296,8 @@ static void home(void){
         line(11u,"reactor, legacy job");
     }
     if(f.record.clears&8u)row(14u,"* Shield pennant *",gold);
-    line(15u,"Report Down to open");
-    line(16u,"Quest log: Start");
+    line(15u,"Port: Select, Down");
+    if(!lead)line(16u,"Quest log: Start");
 }
 static const char *option(uint8_t a){
     switch(a){
@@ -323,7 +334,7 @@ static void mission(void){
         if(a==255u)break;
         sprintf(buf,"%c %s",i==ui.cursor?'>':' ',option(a));row(12u+i,buf,i==ui.cursor?gold:blue);
     }
-    if(!i)line(13u,f.here?"A: Sector map":"B: Back to port");
+    if(!i)line(13u,f.here?"A: Sector map":"Show on galaxy map");
 }
 void st_front_draw(void) ST_GAME_BANKED {
     static const palette_color_t ink[]={RGB(1,4,9),RGB(5,14,21),RGB(13,23,29),RGB(31,30,25)};
@@ -331,6 +342,7 @@ void st_front_draw(void) ST_GAME_BANKED {
     char buf[28];
     uint8_t style=0u;
     st_ui_colors_clear(0u);st_ui_clear_screen();set_bkg_palette(0u,1u,ink);st_ui_colors_begin(1u);
+    if(st_main_page==PAGE_NEW_GAME){new_game();return;}
     if(st_main_page==PAGE_CHARTERS){setup();return;}
     if(st_main_page==PAGE_ENDING){ending();return;}
     if(f.here){
@@ -352,5 +364,6 @@ void st_front_draw(void) ST_GAME_BANKED {
     if(ui.message)row(15u,ui.message==F_SPACE?"Hold full / reserve":ui.message==F_FUNDS?"Need more credits":
         ui.message==F_CLOSED?"Route closed":ui.message==F_NEED?"Objective missing":errors[ui.message],red);
     if(ui.confirm)row(16u,"Confirm this choice?",gold);
-    st_ui_action_footer(ui.confirm?ST_CTL_CONFIRM:ST_CTL_ACCEPT,ST_CTL_BACK,7u);
+    st_ui_action_footer(ui.confirm?ST_CTL_CONFIRM:
+        ui.tab==FD_STORY && st_front_choices(0u)==255u?ST_CTL_MAP:ST_CTL_ACCEPT,ST_CTL_BACK,7u);
 }

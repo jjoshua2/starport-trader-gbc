@@ -5,13 +5,17 @@
 #include "main_screen.h"
 #define PAGE_FRONTIER 56u
 #define PAGE_CHARTERS 57u
+#define PAGE_NEW_GAME 58u
+#define SETUP_FRONTIER 6u
 enum { FD_STORY, FD_MAP, FD_MARKET, FD_BOARD, FD_SHOP, FD_NEWS, FD_COUNT };
-enum { FD_PASS, FD_DRAW, FD_START, FD_SAVE, FD_FINISH };
+enum { FD_PASS, FD_DRAW, FD_SAVE, FD_FINISH };
 enum { FC_FLY=32, FC_JOB, FC_BUY, FC_SELL, FC_INSTALL, FC_FINISH, FC_CONTINUE, FC_REPAIR };
 typedef struct {
-    uint8_t tab,cursor,confirm,message,chosen,return_page,sell;
+    uint8_t tab,cursor,confirm,message,chosen,return_page,sell,plus,preferred;
+    STFrontierRecord preview;
 } STFrontDesk;
 extern STFrontDesk st_desk;
+uint8_t st_choose_career(void) ST_GAME_BANKED;
 uint8_t st_front_key(uint8_t key) ST_GAME_BANKED;
 void st_front_draw(void) ST_GAME_BANKED;
 uint8_t st_front_launch(void) ST_GAME_BANKED;

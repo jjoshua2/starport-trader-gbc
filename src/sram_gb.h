@@ -20,6 +20,9 @@ uint8_t st_sram_load_legacy_entry(STLegacyEntry *entry,uint8_t position) __banke
 #ifdef ST_ACHIEVEMENT_SAVE_LAB
 /* Always use the selected player and the combined CRC transaction.
  * A save must name the originating player; stale selections are refused. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+uint8_t st_sram_frontier_menu(STFrontierRecord *out) __banked;
+#endif
 uint8_t st_sram_load_achievement_profile(STGame *g,STAchievementState *achievement) __banked;
 uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,const STHighScores *scores,STAchievementState *achievement) __banked;
 /* Atomic, profile-local Flight School journal outside both career records.
