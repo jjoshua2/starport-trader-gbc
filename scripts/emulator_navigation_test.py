@@ -82,7 +82,9 @@ def check(p):
     hold(p, "select", 120)
     assert quantity(p) == (maximum, maximum)
     expanded = screen_lines(p)
-    assert all(initial[i] == expanded[i] for i in range(18) if i not in (10, 11))
+    assert all(initial[i] == expanded[i] for i in range(18) if i not in (10, 11, 16))
+    assert initial[16]=="Hold 0>1/15"
+    assert expanded[16]==f"Hold 0>{maximum}/15"
     assert expanded[11] == f"Total: {maximum * price}"
     press(p, "select")
     assert quantity(p) == (1, maximum)

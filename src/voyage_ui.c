@@ -13,7 +13,9 @@
 #include "ui_colors.h"
 #include "ui_controls.h"
 #include "ui_text_row.h"
-#include "condition_gauge.h"
+#include "resource_preview.h"
+#include "cinematic.h"
+#include "yard_preview.h"
 #include "scenario_rules.h"
 #include "public_activity.h"
 #include "interaction_profile.h"
@@ -78,7 +80,6 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     set_bkg_palette(0u,1u,base);
     VBK_REG=VBK_TILES;
     set_bkg_data(VOYAGE_RULE,1u,rule);
-    set_bkg_data(VOYAGE_GAUGE,9u,st_gauge_patterns);
     st_text_append(row,0u,"NAVIGATOR");
     n=st_text_u16(row,target>=99u?13u:target>=9u?14u:15u,(uint16_t)target+1u);
     st_text_append(row,n,"/120");publish(0u,row);
@@ -114,12 +115,16 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
     ST_PROFILE_MARK(warp_target);
     number(7u,"Distance:",dist);
     memset(row,0,sizeof(row));n=st_text_append(row,0u,"Fuel: ");
-    n=st_text_u16(row,n,g->fuel);row[n++]='/'-' ';st_text_u16(row,n,capacity);
+    i=g->fuel;
+    n=st_text_u16(row,n,i);
+    if(action!=ST_CTL_NONE && !jump && !wormhole && dist && dist<=i){
+        i-=dist;row[n++]='>'-' ';n=st_text_u16(row,n,i);
+    }
+    row[n++]='/'-' ';st_text_u16(row,n,capacity);
     publish(8u,row);st_ui_color_row(8u,ST_UI_INFO);
-    i=st_gauge_band(g->fuel,capacity);
-    set_bkg_palette(6u,1u,st_gauge_inks[i]);
-    st_gauge_map(15u,8u,VOYAGE_GAUGE,g->fuel,capacity);
-    fill_bkg_rect_attributes(15u,8u,5u,1u,6u);VBK_REG=VBK_TILES;
+    set_bkg_palette(6u,1u,base);
+    st_resource_track(15u,8u,VOYAGE_GAUGE,6u,g->fuel,i,capacity);
+    if(i!=g->fuel)st_yard_highlight(ST_BURN);
     if(jump)label(9u,"No fuel or time cost");
     else if(wormhole){
         memset(row,0,sizeof(row));st_text_append(row,0u,"Wormhole:");

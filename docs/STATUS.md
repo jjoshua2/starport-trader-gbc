@@ -2,6 +2,19 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Cargo, travel and dock forecasts (#569–571)
+
+The quantity panel shows the hold before and after the edit, including
+orbital transfers. The sale line retains the actual basis and capped
+profit or loss. A 20-frame light accompanies a successful market sale.
+The navigator shows fuel remaining after a valid burn. The dock uses the
+actual fuel-first quote, so a partial repair leaves an empty stretch.
+
+Pale fill stays aboard, solid mint is added and striped amber leaves.
+Only the changed pixels pulse once over 32 frames. The numbers and
+geometry are immediate, including with Reduced Motion. Cursor edits can
+replace an unfinished pulse. No timing or save fields enter game state.
+
 ## Animation timing, point allocation and idle portraits (#572, #576)
 
 At the native display rate (about 60 frames per second), removing or

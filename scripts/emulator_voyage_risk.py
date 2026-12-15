@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from emulator_resource_track import check_track
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -144,7 +145,11 @@ class Voyage:
             assert rows[1] == "From: " + s["origin"] and rows[2] == "", rows
             assert attrs(p, 2) == bytes([2]) * 20
             assert bytes(p.memory[0, 0x9840:0x9854]) == bytes([208]) * 20
-        assert rows[7] == f"Distance: {w['distance']}" and rows[8] == f"Fuel: {s['fuel']}/{s['capacity']}", rows
+        after = s["fuel"]
+        if not w["status"] and not s["jump"] and not w["wormhole"]:
+            after -= w["distance"]
+        change = f">{after}" if after != s["fuel"] else ""
+        assert rows[7] == f"Distance: {w['distance']}" and rows[8] == f"Fuel: {s['fuel']}{change}/{s['capacity']}", rows
         assert rows[9] == ("No fuel or time cost" if s["jump"] else
             f"Wormhole: {25 * s['fuel_price']} cr" if w["wormhole"] else f"Fuel cost: {w['distance']}"), rows
         assert rows[10] == ("KNOWN QUEST TARGET" if w["known"] else "VOYAGE COSTS"), rows
@@ -166,9 +171,7 @@ class Voyage:
         assert rows[15] == expected, rows
         assert rows[16] == ("MELTDOWN THIS WARP!" if action == "Leave" and meltdown else "SELECT: AVG PRICES"), rows
         check_action_footer(p, f"A: {action} B: Back" if action else "B: Back")
-        fill = min(40, s["fuel"] * 40 // s["capacity"])
-        off = 0x9800 + 32 * 8 + 15
-        assert bytes(p.memory[0, off:off + 5]) == bytes(212 + max(0, min(8, fill - 8 * i)) for i in range(5))
+        check_track(p, 15, 8, 212, 6, s["fuel"], after, s["capacity"])
         assert attrs(p, 8) == bytes([2]) * 15 + bytes([6]) * 5
         self.unchanged()
         return rows

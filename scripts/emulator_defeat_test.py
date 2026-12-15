@@ -755,6 +755,10 @@ def screen_lines(emulator):
             if (bytes(emulator.memory[0,off:off+20])==bytes([208])*20 and
                 bytes(emulator.memory[1,off:off+20])==bytes([2])*20):
                 rows[y]=""
+        off=0x9800+32*16
+        if bytes(emulator.memory[0,off+15:off+20])==bytes(range(210,215)):
+            assert bytes(emulator.memory[1,off:off+20])==bytes(20)
+            rows[16]=read_console_span(emulator,16,0,15,preview=preview).strip()
         # The two-column summary is decoded from the actual physical
         # title/value spans, never a guessed quantity or game memory.
         # Preserve logical quantity and total rows for controller tests.

@@ -419,6 +419,42 @@ def sale_colors(p,positive):
     else:
         assert any(r>g+30 and r>b+30 for _,(r,g,b) in colors),colors
 
+def check_sale_motion(p, reduced):
+    """A rapid edit must replace the quote. Only a real sale gets the light."""
+    if reduced:
+        open_title_menu(p)
+        for key in ("right", "a", "b"):
+            press(p,key)
+    press(p,"a",settle=1200)
+    open_hub_option(p,"MARKET")
+    press(p,"right")
+    press(p,"a")
+    p.button_press("up")
+    p.tick(96)
+    p.button_release("up")
+    p.tick(40)
+    assert screen_lines(p)[10:14]==["Quantity: 7 / 7","Total: 147","Basis: 103","Profit: 44"]
+    press(p,"select",settle=6)
+    assert screen_lines(p)[10]=="Quantity: 1 / 7"
+    frames=[]
+    for _ in range(44):
+        p.tick(1,render=True)
+        frames.append(p.screen.image.convert("RGB").tobytes())
+    assert len(set(frames))==(1 if reduced else 4)
+    assert len(set(frames[-10:]))==1
+    for frame in frames:
+        changed=[i//3 for i,(a,b) in enumerate(zip(frame,frames[-1])) if a!=b]
+        assert all(120<=i%160 and 130<=i//160<134 for i in changed)
+    press(p,"a",settle=0)
+    light=[]
+    for _ in range(60):
+        p.tick(1,render=True)
+        light.append(bool(p.memory[0xff40]&2))
+    assert (not any(light) if reduced else 18<=sum(light)<=23),light
+    assert not light[-1] and screen_lines(p)[2]=="SELL  Cr:1021"
+    print("PASS: held sale, exact reset, confined pulse and transfer light", reduced,flush=True)
+
+
 def check_sale_preview(p):
     press(p,"a",settle=1200)
     open_hub_option(p,"MARKET")
@@ -436,7 +472,7 @@ def check_sale_preview(p):
     assert rows[10:14]==["Quantity: 7 / 7","Total: 147","Basis: 103","Profit: 44"],rows
     expanded=tilemap(p)
     sale_colors(p,True)
-    assert all(initial[y]==expanded[y] for y in range(18) if y not in (10,11,12,13))
+    assert all(initial[y]==expanded[y] for y in range(18) if y not in (10,11,12,13,16))
     press(p,"select")
     assert tilemap(p)==initial
     press(p,"b")
@@ -674,6 +710,12 @@ def main(rom, planner):
             check_sale_preview(p)
         finally:
             p.stop(save=False)
+        for reduced in (False,True):
+            p=boot(sale)
+            try:
+                check_sale_motion(p,reduced)
+            finally:
+                p.stop(save=False)
         equipment = Path(temp) / "equipment-sale-preview.gbc"
         shutil.copyfile(rom,equipment)
         equipment.with_suffix(".gbc.ram").write_bytes(subprocess.check_output(

@@ -1130,7 +1130,13 @@ static void press_trade_and_travel(uint8_t key){
 #endif
                   st_audio_result(st_main_dumping==1u?ST_AUDIO_DISCARD:
                       (st_main_tab_sell?ST_AUDIO_SELL:ST_AUDIO_TRADE),rc==ST_TRADE_OK);
-                  if(rc==ST_TRADE_OK)mark_dirty();
+                  if(rc==ST_TRADE_OK){
+                      mark_dirty();
+                      if(!st_main_dumping && st_main_tab_sell){
+                          st_main_page=PAGE_MARKET;draw();
+                          st_cinematic_detail(ST_DETAIL_SOLD);return;
+                      }
+                  }
               }
            }
            st_main_page=st_main_dumping>=2u?PAGE_ENCOUNTER:PAGE_MARKET;st_main_dumping=0u;

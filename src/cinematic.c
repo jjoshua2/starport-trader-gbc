@@ -399,6 +399,11 @@ static void detail_tick(void){
         }
         return;
     }
+    if(scene==ST_DETAIL_SOLD){
+        if(frame==24u){HIDE_SPRITES;hide_sprite(0u);scene=CINE_NONE;}
+        else if(!(frame&3u))st_draw_menu_detail(scene,frame,frame+76u);
+        return;
+    }
     phase=frame&127u;
     if(phase==100u || frame==16u){
         HIDE_SPRITES;
@@ -425,6 +430,9 @@ static void yard_ink(uint8_t phase){
     if(yard_mask==ST_YARD_SHIP){
         set_bkg_palette_entry(ST_UI_GOOD,2u,gain[phase]);
         set_bkg_palette_entry(ST_UI_CAUTION,2u,loss[phase]);
+    }else if(yard_mask>=ST_RESTORE){
+        set_bkg_palette_entry(yard_mask>=ST_HOLD_IN?0u:6u,2u,
+            yard_mask==ST_RESTORE || yard_mask==ST_HOLD_IN?gain[phase]:loss[phase]);
     }else if(yard_mask)set_bkg_palette_entry(0u,2u,yard_mask==ST_YARD_GAIN?gain[phase]:loss[phase]);
 }
 void st_yard_highlight(uint8_t kind) __banked {
@@ -435,6 +443,13 @@ void st_yard_highlight(uint8_t kind) __banked {
 }
 static void yard_tick(void){
     static const uint8_t levels[]={0u,1u,2u,3u,3u,2u,1u,0u};
+    /* Short quotes settle once. Leave long comparisons two pulses. */
+    if(yard_mask>=ST_RESTORE){
+        if((++yard_frame&3u) || yard_frame<4u)return;
+        yard_ink(levels[(yard_frame>>2u)-1u]);
+        if(yard_frame==32u)yard_mask=0u;
+        return;
+    }
     /* Let the input and the full quote settle before either pulse. */
     if(++yard_frame<12u || (yard_frame&3u))return;
     yard_ink(levels[((yard_frame-12u)>>2u)&7u]);

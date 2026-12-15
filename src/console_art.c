@@ -7,6 +7,7 @@
 #include "console_art.h"
 #include "sram_gb.h"
 #include "cinematic.h"
+#include "main_screen.h"
 #include "campaign.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
@@ -221,6 +222,15 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
         break;
     case ST_DETAIL_SKY:
         glint(0u,(frame&128u)?20u:113u,(frame&128u)?18u:17u,i);
+        break;
+    case ST_DETAIL_SOLD:
+        /* The price list has two empty cells before Cr. The profit
+         * terminal has a track in the header instead. */
+#ifndef ST_MARKET_TERMINAL_PREVIEW
+        if(!st_main_market_profit)glint(0u,32u+(phase-80u)/2u,16u,i);
+        else
+#endif
+            glint(0u,72u+(phase-80u)*2u,0u,i);
         break;
     case ST_DETAIL_TELLER:
         if(frame&128u){
