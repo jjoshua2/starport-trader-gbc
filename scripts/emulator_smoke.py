@@ -24,8 +24,8 @@ def img(emu,name):
     return screenshot
 
 def clear_sky(p):
-    # Wait for the passing liner to exit before comparing every hub pixel.
-    for _ in range(68):
+    # A local pass lasts up to 128 frames, a courier 88.
+    for _ in range(132):
         if not p.memory[0xff40]&2:
             p.tick(1,render=True)
             return

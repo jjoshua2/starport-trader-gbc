@@ -1,6 +1,7 @@
 /* Commander creation, original game skill allocation. GPL-2.0-or-later.
  * Keep setup data/art in an independent switchable ROM bank; bank 9
  * contains the dossier, rankings, equipment and career result screens. */
+#include "cinematic.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #pragma bank 95
 /* New Game+ adds challenge and expedition rows to the same skill editor. */
@@ -210,7 +211,7 @@ void st_draw_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t selected,u
     edit_hint(selected,remaining);
 }
 /* Same-page edits touch only labels, gauges, summary and help. No art/font
- * upload, animation, full clear, new persistent RAM or save change. */
+ * reload, full clear or save change. Only the last edit gets a cue. */
 void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous,
                      uint8_t selected,uint8_t remaining,uint8_t old_remaining) __banked {
     if(previous!=selected){setup_label(skills,difficulty,previous,selected);setup_help(selected);}
@@ -219,6 +220,7 @@ void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous
         setup_summary(remaining);
         if(st_desk.plus)edit_hint(selected,remaining);
     }
+    st_setup_delta(remaining,old_remaining);
 }
 void st_draw_unused_points(void) __banked {
     uint8_t remaining=st_main_setup_points_remaining();
@@ -369,6 +371,7 @@ void st_update_setup(const uint8_t skills[4],uint8_t difficulty,uint8_t previous
     }
     setup_label(skills,difficulty,selected,selected);
     if(remaining!=old_remaining)setup_summary(remaining);
+    st_setup_delta(remaining,old_remaining);
 }
 
 #endif

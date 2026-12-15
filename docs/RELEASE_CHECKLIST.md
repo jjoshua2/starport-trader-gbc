@@ -6,6 +6,15 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Animation timing (#572, #576)
+
+- [ ] On Chromatic, move a few points between skills, hold through the
+  limits, and switch rows during the cue. Check the arrow and single
+  segment against the new totals, including double-digit counts.
+- [ ] Watch a complete port cycle, a crew member with visible eyes and a
+  helmeted hire. Check that the light on each hull follows the stat
+  comparison. Browse during each effect and repeat with Reduced Motion.
+
 ## Shipyard comparisons (#565, #566)
 
 - [ ] On Chromatic, browse Gnat to Beetle. Check the cargo gain, unchanged

@@ -69,7 +69,7 @@ def page(p,label,*,allow_traffic=False):
             pair=tuple(p.memory[0xfe00:0xfe08])
             x=pair[5]
             y=48-(x>>5)
-            assert x<=189 and x%3==0 and pair==(y,(x-8)&255,5,15,y,x,6,15),pair
+            assert x<=174 and x%2==0 and pair==(y,(x-8)&255,5,15,y,x,6,15),pair
             assert not any(p.memory[0xfe00+4*i] for i in range(2,40))
     elif label=="report":
         assert any(row.startswith("PORT REPORT") for row in (screen_lines(p)[0],screen_lines(p)[3])),screen_lines(p)

@@ -84,6 +84,7 @@ void st_personnel_draw_portrait(uint8_t id) __banked {
     VBK_REG=VBK_TILES;
     fill_bkg_rect(0u,5u,5u,5u,87u);
     set_bkg_palette(7u,1u,personnel_inks[id?(id-1u)/6u:0u]);
+    if(id)set_sprite_palette(7u,1u,personnel_inks[(id-1u)/6u]);
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,personnel_counts[n],personnel_patterns[n]);
     if(count)set_bkg_data(28u,count,personnel_identity_patterns[index]);

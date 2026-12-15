@@ -42,9 +42,11 @@ enum {
     ST_DETAIL_PILOT=8, ST_DETAIL_SKY, ST_DETAIL_TELLER,
     ST_DETAIL_SHOWROOM, ST_DETAIL_BAY, ST_DETAIL_CREST, ST_DETAIL_HARBOR, ST_DETAIL_DEBRIS,
     ST_DETAIL_TRAFFIC, ST_DETAIL_RELAY, ST_DETAIL_COURIER, ST_DETAIL_HIRE, ST_DETAIL_DISMISS,
-    ST_DETAIL_PORT, ST_DETAIL_QUEST
+    ST_DETAIL_PORT, ST_DETAIL_CREW, ST_DETAIL_POINT, ST_DETAIL_QUEST
 };
 void st_cinematic_detail(uint8_t type) __banked;
+void st_crew_idle(uint8_t id) __banked;
+void st_setup_delta(uint8_t remaining,uint8_t previous) __banked;
 /* Menu art lives in bank 18 so the compact title fits in bank 8. */
 void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked;
 /* Unrelated to the hangar sprite sequence, including on partial redraws. */

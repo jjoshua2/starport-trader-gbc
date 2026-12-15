@@ -2,6 +2,28 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Animation timing, point allocation and idle portraits (#572, #576)
+
+At the native display rate (about 60 frames per second), removing or
+spending a point shows a striped amber or solid green half-cell and an
+arrow beside the unspent count for 20 frames. Totals update on the edit.
+The next edit replaces the cue. Held input and skill limits still apply.
+
+After the purchase or hiring comparison settles, the showroom rail
+lights take 32 frames to travel and a lamp glows on the selected hull.
+Idle crew blink for eight frames or show a 32-frame uniform light.
+Details, dismissal confirmation and ship purchase confirmation stay
+clear of these effects. Reduced Motion omits the overlays.
+
+Couriers now take 88 frames (two pixels per frame). At a port, courier
+flights and local activity alternate in 240-frame cycles. The express
+takes 88 frames while local freight and birds have 128 frames. This
+leaves a quiet interval before the next pass.
+
+The native checks in `emulator_idle_timing.py` and
+`emulator_frontier_port.py` measure visible regions, duration, rest,
+input and save isolation. Hardware viewing is still pending.
+
 ## Life at the spaceport (#575)
 
 After the first courier passes, the quiet interval between flights shows a
