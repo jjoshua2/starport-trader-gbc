@@ -91,9 +91,11 @@ def write_array(name, data):
 
 
 if __name__ == '__main__':
+    from frontier_gallery import gallery_header
     data = bytes(value for kind in range(6) for value in scene(kind))
     routes = bytes(value for count in (1,4,5,6)
                    for closed in range(1 if count == 1 else 2)
                    for value in chart(count, closed))
-    Path('build/frontier_tiles.h').write_text(write_array('strips', data) +
-                                              write_array('routes', routes))
+    Path('build/frontier_tiles.h').write_text(
+        '#ifdef ST_FRONT_GALLERY\n' + gallery_header(tiles, write_array) +
+        '#else\n' + write_array('strips', data) + write_array('routes', routes) + '#endif\n')

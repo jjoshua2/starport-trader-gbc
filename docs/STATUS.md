@@ -2,6 +2,34 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Save warning restoration (#562)
+
+On the integrated ROM a failed save over Personnel could restore a wrong
+palette in the first cell of row 17. Snapshot both footer rows together
+during VBlank for each VRAM plane. The injected-failure test cancels twice
+with an extra idle interval, compares both planes and pixels, retries and
+checks all four slots and cold recovery.
+
+## Menu feedback (#561)
+
+Records and fixed prompts suppress feedback for unused controls. Opening
+Achievements now plays Confirm. The controller still handles the original key.
+
+## Cartridge presentation (#557–559)
+
+Reviewed representative 160×144 captures for the 51 controller pages. The
+chooser, four charters and Frontier record now have eight distinct wide
+illustrations. A passing courier stays inside the art. The terminal keeps its
+short strip so the map, cargo and controls remain visible. Its beacon pauses
+on quantities and confirmations. Reduced Motion suppresses both effects.
+
+The integrated Frontier test checks idle frames, unchanged SRAM and input
+sounds on a copy of a real arrival. The full quest build omits 13 unused
+compact offers and duplicate dialogue, retaining the two fallback cards and
+all wide stories. Comparison builds can still render the compact offers.
+This is representative coverage. Physical display and audio checks remain
+on the release checklist.
+
 ## Console punctuation (#553)
 
 The thin console, Dry Dock and Quest Log share the corrected punctuation.

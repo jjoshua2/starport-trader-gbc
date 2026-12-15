@@ -193,8 +193,17 @@ def run(args, case):
                 raise AssertionError(("Back did not restore the complete original screen", changes))
             assert check_fault() == failed
             snap("restored")
+            # Repeat at another audio/animation phase before retrying.
+            # Check both VRAM planes, even if a tile looks unchanged.
+            p.tick(11)
             trigger()
             assert len(attempts) == 2
+            overlay(p, before, role)
+            tap("b")
+            assert value("page") == page and (planes(p), pixels(p)) == before
+            assert check_fault() == failed
+            trigger()
+            assert len(attempts) == 3
             overlay(p, before, role); check_fault()
             p.hook_deregister(*names["st_save_verify"])
             tap("a", 1200 * SCALE)

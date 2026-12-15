@@ -101,6 +101,7 @@ uint8_t st_main_setup_points_remaining(void) ST_MAIN_BANKED;
 uint8_t st_main_ship_item_count(void) ST_MAIN_BANKED;
 uint8_t st_main_max_trade_quantity(void) ST_MAIN_BANKED;
 uint16_t st_main_trade_price(void) ST_MAIN_BANKED;
+void st_main_menu_audio(uint8_t key) ST_MAIN_BANKED;
 void st_main_draw(void) ST_MAIN_BANKED;
 void st_main_quest_key(uint8_t key) ST_MAIN_BANKED;
 #endif

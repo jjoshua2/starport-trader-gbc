@@ -1,7 +1,9 @@
 """Play The Broken Relay with controller input on the integrated cartridge.
 The only initial setup is the existing core ROM's earned-moon fixture.
 """
+import re
 import shutil
+from profile_startup import symbols
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +13,95 @@ from emulator_interrupted_save import select_bank, bank, cartridge, stride, newe
 
 OUT = Path("build/frontier")
 OUT.mkdir(parents=True, exist_ok=True)
+
+
+def idle_art(p, bottom, reduced):
+    """Only the illustrated rows may move, never a control or the save."""
+    saved = cartridge(p)
+    frames = set()
+    fixed = set()
+    for _ in range(152):
+        p.tick(1, True)
+        pixels = p.screen.image.tobytes()
+        stride = len(pixels) // 144
+        frames.add(pixels[8*stride:bottom*stride])
+        fixed.add(pixels[:8*stride] + pixels[bottom*stride:])
+    assert len(fixed) == 1 and cartridge(p) == saved
+    assert (len(frames) == 1) if reduced else (len(frames) >= 3), (bottom, reduced, len(frames))
+
+
+def presentation(source, checkpoint):
+    """Exercise feedback on disposable copies of a real Haven arrival."""
+    names = symbols(Path(source).with_suffix(".noi"))
+    header = (Path(__file__).resolve().parents[1] / "src/audio.h").read_text()
+    with TemporaryDirectory() as tmp:
+        rom = Path(tmp) / "feedback.gbc"
+        shutil.copyfile(source, rom)
+        Path(str(rom) + ".ram").write_bytes(checkpoint)
+        for reduced in (False, True):
+            p = boot(rom)
+            try:
+                open_title_menu(p)
+                if reduced:
+                    for key in ("right", "a", "b"):
+                        press(p, key)
+                # GBDK banked byte argument follows two return addresses
+                # and the saved bank. Inspect only the real sequencer entry.
+                log = []
+                def record(values):
+                    log.append(values[p.memory[p.register_file.SP + 6]])
+                cues = re.findall(r"^\s+ST_AUDIO_(\w+),", header, re.M)
+                scenes = re.findall(r"^\s+ST_MUSIC_(\w+),", header, re.M)
+                p.hook_register(*names["st_audio_play"], record, cues)
+                if not reduced:
+                    before = cartridge(p)
+                    for key, expected in (
+                        ("down", ["MOVE"]), ("down", []), ("right", ["MOVE"]),
+                        ("b", ["CANCEL"]), ("select", ["CONFIRM"]),
+                        ("b", ["CANCEL"]), ("b", ["CANCEL"]),
+                    ):
+                        log.clear()
+                        press(p, key, 175)
+                        assert log == expected, (key, log, screen_lines(p))
+                    open_title_menu(p)
+                    assert cartridge(p) == before
+                press(p, "start", 40)
+                assert "> NEW GAME+" in screen_lines(p)
+                log.clear()
+                press(p, "select", 40)
+                assert not log and "> NEW GAME+" in screen_lines(p)
+                idle_art(p, 56, reduced)
+                press(p, "up")
+                if not reduced:
+                    p.screen.image.save(OUT / "classic-choice.png")
+                for key in ("down", "a", "select"):
+                    press(p, key, 40)
+                assert "Survey Vale." in screen_lines(p)
+                idle_art(p, 40, reduced)
+                for key in ("b", "b", "b"):
+                    press(p, key)
+                press(p, "a", 900)
+                assert "Haven / Mission" in screen_lines(p)
+                idle_art(p, 32, reduced)
+                if reduced:
+                    continue
+
+                p.hook_register(*names["st_audio_set_scene"], record, scenes)
+                for key, cue, scene in (
+                    ("right", "MOVE", "NAVIGATION"), ("right", "MOVE", "DOCK"),
+                    ("start", "CONFIRM", "DOCK"), ("up", "MOVE", "DOCK"),
+                    ("b", "CANCEL", "DOCK"), ("a", "TRADE", "DOCK"),
+                    ("select", "CONFIRM", "DOCK"), ("a", "SELL", "DOCK"),
+                    ("b", "CANCEL", "QUEST"), ("left", "MOVE", "DOCK"),
+                    ("down", "MOVE", "DOCK"), ("a", "CONFIRM", "DOCK"),
+                    ("b", "CANCEL", "DOCK"),
+                ):
+                    log.clear()
+                    press(p, key, 95)
+                    assert log == [cue, scene], (key, log, screen_lines(p))
+            finally:
+                p.stop(save=False)
+    print("PASS records, browser, chooser, charter and mission motion, Reduced Motion and 13 Frontier sound/scene pairs")
 
 
 class Expedition:
@@ -87,7 +178,7 @@ class Expedition:
         self.capture("ng-"+charter.split()[0])
         self.press("up", "left", "left", "down", "select")
         self.expect(charter)
-        self.capture(charter.split()[0])
+        self.capture("charter-"+charter.split()[0])
         self.press("a")
         self.expect(">FRONTIER: On", charter)
         self.press("a")
@@ -181,7 +272,7 @@ class Expedition:
             finally:
                 other.p.stop(save=False)
 
-    def path(self):
+    def path(self, source):
         self.start("Pathfinder")
         # The sector map filters destinations. Its cursor rules must never
         # apply to the next captain's list of charters, even before reboot.
@@ -203,6 +294,7 @@ class Expedition:
         assert bank(self.p, 2) == saved
         self.reboot()
         self.expect("Gate severed", "Ember lost in 8")
+        presentation(source, cartridge(self.p))
         saved = cartridge(self.p)
         self.press("left", "a", "a")
         self.expect("Haven / News", "Down: Withdraw")
@@ -484,7 +576,7 @@ def main(source, fixture):
         first_win(rom)
         run = Expedition(rom)
         try:
-            run.path()
+            run.path(source)
             run.life()
             run.silent()
             run.shield()

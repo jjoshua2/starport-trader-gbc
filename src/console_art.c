@@ -148,17 +148,25 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
         VBK_REG=VBK_TILES;
         set_sprite_palette(7u,1u,accent_ink);
     }
-    if(scene==ST_DETAIL_TRAFFIC){
+    if(scene==ST_DETAIL_TRAFFIC || scene==ST_DETAIL_COURIER){
         /* Enter at the left edge and sail fully off the right. */
+        uint8_t y=scene==ST_DETAIL_COURIER?18u:32u;
         i=(phase-80u)*3u;
-        glint(0u,i-16u,32u-(i>>5u),5u);
-        glint(1u,i-8u,32u-(i>>5u),6u);
+        glint(0u,i-16u,y-(i>>5u),5u);
+        glint(1u,i-8u,y-(i>>5u),6u);
         SHOW_SPRITES;
         return;
     }
     i=(phase-80u)>>2u;
     if(i>2u)i=4u-i;
     switch(scene){
+#ifdef ST_ACHIEVEMENT_REVIEW
+    case ST_DETAIL_RELAY:
+        /* Beacon and moving reflected light, inside the three-row strip. */
+        glint(0u,22u,11u,i);
+        glint(1u,78u+(phase-80u),19u,3u);
+        break;
+#endif
     case ST_DETAIL_HARBOR:
         glint(0u,137u,24u,i);glint(1u,91u,69u,i);
         break;
