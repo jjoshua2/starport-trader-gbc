@@ -392,6 +392,7 @@ test: $(TEST_BINARIES)
 	@set -e; for t in $(TEST_BINARIES); do ./$$t; done
 	$(PYTHON) scripts/test_verify_generated_art.py
 	$(PYTHON) scripts/audit_ui_text_contrast.py
+	$(PYTHON) scripts/verify_screen_coverage.py
 
 .PHONY: test-host-build-dependencies
 test-host-build-dependencies:

@@ -98,7 +98,10 @@ static void ending(void){
     if(f.stage==F_WON)line(9u,f.control==1u?"Dawn relief depot":"Dawn trade hub");
     if(f.stage>=F_CUT){line(10u,f.ember?losses[f.ember]:"Ember unresolved");line(11u,rival());line(12u,reports[f.relation]);}
     score("Score ",st_career_points(&g));
-    count(15u,"Days",g.days,blue);line(17u,"A: Records  B: Title");
+    count(15u,"Days",g.days,blue);
+    /* Every Frontier result belongs to a slot with a prior Utopia win. */
+    line(16u,"  Start: New Game+");
+    st_ui_action_footer(ST_CTL_RANKINGS,ST_CTL_TITLE,7u);
 }
 static void news(void){
     uint8_t i;

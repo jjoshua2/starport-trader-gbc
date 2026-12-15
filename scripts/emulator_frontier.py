@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from emulator_defeat_test import boot, press, screen_lines, open_title_menu
+from emulator_defeat_test import boot, press, screen_lines, open_title_menu, graphical_footer, title_state
 from emulator_interrupted_save import select_bank, bank, cartridge, stride, newest
 
 OUT = Path("build/frontier")
@@ -255,20 +255,38 @@ class Expedition:
         self.p.tick(300)
         print("PASS Pathfinder, both board jobs, permanent loss, return, continue and cold reload")
 
+    def check_result(self, title):
+        self.expect("Charter ending", title, "Score ", "Start: New Game+")
+        assert graphical_footer(self.p) == "A: Rankings B: Title", self.rows()
+        assert bytes(self.p.memory[1, 0x9a20:0x9a34]) == bytes([7]) * 20
+
     def finish(self, title):
         self.go("Dawn")
         self.press("down", "a", "a")
         self.expect(title)
         self.press("down", "a", "a", wait=260)
-        self.expect("Charter ending", title, "Score ")
+        self.check_result(title)
         assert "Score ld" not in self.rows()
         self.capture(title.split()[0])
         data = bank(self.p, 2)
         newest(data, stride(data))
         self.reboot()
-        self.expect("Charter ending", title)
+        self.check_result(title)
         assert bank(self.p, 2) == data
+        saved = cartridge(self.p)
+        self.press("start")
+        self.expect("> NEW GAME+", "CLASSIC")
         self.press("b")
+        self.check_result(title)
+        self.press("a")
+        self.expect("CAREER RANKINGS")
+        self.press("b")
+        assert title_state(self.p) == "result"
+        self.press("a", wait=900)
+        self.check_result(title)
+        self.press("b")
+        assert title_state(self.p) == "result"
+        assert cartridge(self.p) == saved
         print("PASS", title, "terminal result and cold reload", stride(data), "bytes per record")
 
     def life(self):
