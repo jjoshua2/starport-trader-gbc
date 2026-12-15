@@ -117,6 +117,43 @@ static uint8_t action(void){
     default:return st_front_choices(ui.cursor);
     }
 }
+/* Check only the selected mission choice. F_SPECIAL also means Guard
+ * in a duel, and F_SITE becomes a free exit repair after a failed run. */
+static uint8_t mission_block(uint8_t choice){
+    if(f.foe)return F_OK;
+    if(choice==F_SPECIAL){
+        if(f.here==F_VALE && !st_game_has_gadget(&g,F_SURVEY))return FD_NEED_ARRAY;
+        if(f.here==F_EMBER){
+            if(!st_game_has_gadget(&g,F_CRADLE))return FD_NEED_CRADLE;
+            if(st_game_hold(&g)>=st_game_cargo_bays(&g))return FD_NEED_BAY;
+        }
+        if(f.here==F_CAIRN){
+            if(!st_game_has_gadget(&g,F_RIG))return FD_NEED_RIG;
+            if(st_game_spendable(&g)<150u)return F_FUNDS;
+        }
+    }
+    if(choice==F_SITE){
+        if(f.here==F_EMBER)
+            return st_game_hold(&g)+4u>st_game_cargo_bays(&g)?FD_NEED_FOUR:F_OK;
+        if(f.stage!=F_CUT)return F_OK;
+        if(f.here==F_CAIRN && !f.proof && !f.manifest)return FD_GO_VALE;
+        if(f.charter==F_SILENT && f.here==F_VALE && st_game_hold(&g)>=st_game_cargo_bays(&g))
+            return FD_NEED_BAY;
+        if(f.charter==F_LIFE){
+            if(f.here==F_CAIRN){
+                if(f.passengers)return FD_GO_HAVEN;
+                if(f.ember!=F_RESCUE)return FD_NEED_RESCUE;
+            }
+            if(g.cargo[ST_GOOD_FOOD]<3u)return FD_NEED_FOOD;
+        }
+    }
+    if(f.here==F_SPIRE && (choice==F_TREATY || choice==F_ALT)){
+        if(f.charter==F_PATH && f.patron==F_LEAGUE && !f.compact)return FD_NEED_CONSENT;
+        if(choice==F_ALT && f.standing[F_FREE]<2u && f.relation!=F_ALLY && f.proof!=2u)
+            return FD_NEED_ALLY;
+    }
+    return F_OK;
+}
 /* One availability decision drives both the button prompt and input.
  * Keep the simulation's own checks in place for direct callers. */
 uint8_t st_front_block(void) ST_GAME_BANKED {
@@ -142,16 +179,7 @@ uint8_t st_front_block(void) ST_GAME_BANKED {
             if(f.job==F_SUPPLY && g.cargo[0]<2u)return FD_NEED_WATER;
         }
         break;
-    case FD_STORY:
-        if(f.charter==F_LIFE && f.stage==F_CUT && action()==F_SITE){
-            if(f.here==F_CAIRN){
-                if(!f.proof)return FD_GO_VALE;
-                if(f.passengers)return FD_GO_HAVEN;
-                if(f.ember!=F_RESCUE)return FD_NEED_RESCUE;
-            }
-            if(f.here!=F_EMBER && g.cargo[ST_GOOD_FOOD]<3u)return FD_NEED_FOOD;
-        }
-        break;
+    case FD_STORY:return mission_block(action());
     }
     return F_OK;
 }

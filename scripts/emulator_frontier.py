@@ -143,6 +143,44 @@ class Expedition:
         if where != "Home gate":
             self.expect(where + " / Mission")
 
+    def blocked_mission(self, label, reason, capture):
+        saved = cartridge(self.p)
+        self.expect(label, reason, "B: Map")
+        before = self.rows()
+        assert "A:" not in before[-1], before
+        self.capture(capture)
+        for _ in range(2):
+            self.press("a")
+            assert self.rows() == before
+            assert cartridge(self.p) == saved
+
+    def fitted_survey(self):
+        """Replay from a copy of the earned license, leaving mastery intact."""
+        with TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "survey.gbc"
+            shutil.copyfile(self.rom, rom)
+            Path(str(rom) + ".ram").write_bytes(cartridge(self.p))
+            other = Expedition(rom, selected=True)
+            try:
+                other.start("Pathfinder")
+                other.press("left", "left", "a", "a")
+                other.expect("Already fitted")
+                other.press("b")
+                other.go("Vale")
+                other.press("down")
+                other.expect("> Use survey array", "A: Accept")
+                other.capture("fitted-array")
+                other.press("a")
+                other.expect("A: Confirm", "B: Cancel")
+                other.press("b")
+                other.expect("> Use survey array", "A: Accept")
+                other.press("a", "a")
+                other.expect("Cairn: find core")
+                other.reboot()
+                other.expect("Cairn: find core")
+            finally:
+                other.p.stop(save=False)
+
     def path(self):
         self.start("Pathfinder")
         # The sector map filters destinations. Its cursor rules must never
@@ -204,6 +242,7 @@ class Expedition:
         self.capture("market")
         self.press("right", "a", "a", "b")
         self.go("Cairn")
+        self.blocked_mission("Recover gyro", "Visit Vale first", "missing-survey")
         self.press("right", "right", "right", "a", "a")
         self.expect("Water paid 240 cr", "League")
         self.capture("water-paid")
@@ -213,14 +252,18 @@ class Expedition:
         self.go("Vale")
         self.press("right", "right", "right", "a", "a")
         self.expect("Next: Cairn")
-        self.press("b", "a", "a")
+        self.press("b", "down")
+        self.blocked_mission("> Use survey array", "Need survey array", "missing-array")
+        self.press("up", "a", "a")
         self.go("Cairn")
         self.press("right", "right", "right", "a", "a")
         self.expect("Scan paid 180 cr", "Sign at Haven")
         self.press("a")
         assert "A:" not in self.rows()[-1]
         self.capture("jobs")
-        self.press("b", "a", "a", "a", "a")
+        self.press("b", "a", "a", "up")
+        self.blocked_mission("> Rig:", "Need salvage rig", "missing-rig")
+        self.press("down", "a", "a")
         self.go("Spire")
         self.press("down", "a", "a")
         self.go("Dawn")
@@ -305,7 +348,9 @@ class Expedition:
         self.press("b")
         self.go("Ember")
         self.capture("evacuation")
-        self.press("a", "a")
+        self.press("down")
+        self.blocked_mission("> Cradle / 1 bay", "Need rescue cradle", "missing-cradle")
+        self.press("up", "a", "a")
         self.expect("Cairn / Mission", "To Haven", "Land crew at Haven")
         assert "Deliver food" not in " ".join(self.rows())
         self.reboot()
@@ -443,6 +488,7 @@ def main(source, fixture):
             run.life()
             run.silent()
             run.shield()
+            run.fitted_survey()
             open_title_menu(run.p)
             run.press("select", "a", "select", "up")
             run.expect("Master of four", "Cleared / replay", "Best ")

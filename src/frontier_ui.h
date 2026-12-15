@@ -19,7 +19,9 @@ extern STFrontDesk st_desk;
 uint8_t st_choose_career(void) ST_GAME_BANKED;
 uint8_t st_front_key(uint8_t key) ST_GAME_BANKED;
 enum { FD_NO_SERVICE=32, FD_HULL_FULL, FD_NEED_WATER, FD_NEED_FOOD, FD_GO_HAVEN,
-       FD_GO_VALE, FD_GO_CAIRN, FD_COMMIT_FIRST, FD_NEED_RESCUE, FD_SEALED };
+       FD_GO_VALE, FD_GO_CAIRN, FD_COMMIT_FIRST, FD_NEED_RESCUE, FD_SEALED,
+       FD_NEED_ARRAY, FD_NEED_CRADLE, FD_NEED_RIG, FD_NEED_BAY, FD_NEED_FOUR,
+       FD_NEED_CONSENT, FD_NEED_ALLY };
 uint8_t st_front_block(void) ST_GAME_BANKED;
 void st_front_summary(void) ST_GAME_BANKED;
 void st_front_draw(void) ST_GAME_BANKED;

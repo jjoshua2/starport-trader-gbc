@@ -77,6 +77,11 @@ Sealing food at Vale reserves three units for Lifeline. You can sell
 surplus food. Delivering at Cairn consumes the three units. If the
 charter fails, they become ordinary cargo again.
 
+On Mission, move Up or Down to check each choice. If A Accept is missing,
+the line above the tabs tells you what you need. For example, at Vale
+you can survey the ridge without fitting the optional array. B opens
+the sector map from Mission.
+
 At Haven, return home freely or commit to cut the connection. Commitment
 reveals Vale, Cairn and Ember. The medicine embargo, or ore blockade on
 Shield, immediately changes what these ports can export. A League water

@@ -18,6 +18,13 @@ returning from the chooser and preserving all four save banks. The coverage
 inventory now includes the career chooser, charter browser and six-tab
 terminal. The host tests check all 43 ordinary and 51 integrated page IDs.
 
+## Frontier mission requirements (#555)
+
+The Mission tab checks the highlighted action before it offers A Accept.
+It names missing equipment, free cargo space, the visit to Vale and pact
+requirements. Players can browse other options or return to the map.
+The charter objectives, purchases and rewards retain their original rules.
+
 ## Controller audit (#538–548)
 
 The dock shows its Market and Galaxy shortcuts on day zero. Captain
