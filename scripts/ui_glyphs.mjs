@@ -694,8 +694,10 @@ export const UI_GLYPHS={
 };
 
 // The owner-preferred thin companion is the body-text reference.
-// Preserve its exact glyph shapes. The medium capitals below are used
-// only by explicitly selected heading roles, never ordinary prose.
+// Tile row 0 is clear. The baseline is row 6, with row 7 for tails.
+// Keep the two-row descenders on g, p, q and y so the hook or stem
+// stays distinct from the bowl. The j also needs room for its curve.
+// Medium capitals are reserved for explicitly selected heading roles.
 export const CONSOLE_GLYPHS = {
  "0": [
   "01110",
@@ -1232,28 +1234,32 @@ export const CONSOLE_GLYPHS = {
   "01010",
   "11111",
   "01010",
+  "01010",
   "11111",
   "01010"
  ],
  "$": [
-  "01110",
+  "01111",
   "10100",
-  "01110",
+  "01100",
+  "00110",
   "00101",
-  "01110"
+  "11110"
  ],
  "%": [
-  "10001",
+  "11001",
+  "11010",
   "00010",
   "00100",
-  "01000",
-  "10001"
+  "01011",
+  "10011"
  ],
  "&": [
   "01100",
   "10010",
   "01100",
-  "10011",
+  "10101",
+  "10010",
   "01101"
  ],
  "'": [
@@ -1297,6 +1303,8 @@ export const CONSOLE_GLYPHS = {
   "00",
   "00",
   "00",
+  "00",
+  "01",
   "01",
   "10"
  ],
@@ -1308,6 +1316,7 @@ export const CONSOLE_GLYPHS = {
   "00000"
  ],
  ".": [
+  "0",
   "0",
   "0",
   "0",
@@ -1327,6 +1336,7 @@ export const CONSOLE_GLYPHS = {
   "01",
   "00",
   "00",
+  "01",
   "01",
   "10"
  ],
@@ -1363,6 +1373,7 @@ export const CONSOLE_GLYPHS = {
  ],
  "@": [
   "01110",
+  "10001",
   "10101",
   "10111",
   "10000",
@@ -1370,6 +1381,7 @@ export const CONSOLE_GLYPHS = {
  ],
  "[": [
   "111",
+  "100",
   "100",
   "100",
   "100",
@@ -1388,6 +1400,7 @@ export const CONSOLE_GLYPHS = {
   "001",
   "001",
   "001",
+  "001",
   "111"
  ],
  "^": [
@@ -1398,6 +1411,7 @@ export const CONSOLE_GLYPHS = {
   "00000"
  ],
  "_": [
+  "00000",
   "00000",
   "00000",
   "00000",
@@ -1416,9 +1430,11 @@ export const CONSOLE_GLYPHS = {
   "010",
   "100",
   "010",
+  "010",
   "011"
  ],
  "|": [
+  "1",
   "1",
   "1",
   "1",
@@ -1429,6 +1445,7 @@ export const CONSOLE_GLYPHS = {
   "110",
   "010",
   "001",
+  "010",
   "010",
   "110"
  ],

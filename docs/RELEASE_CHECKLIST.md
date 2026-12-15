@@ -6,6 +6,13 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Console punctuation (#553)
+
+- [ ] On Chromatic, read a sentence with commas and periods in Flight Help
+  and a percentage in Combat Options. Check that the comma has a visible
+  tail and the percent sign ends level with the digits. Compare the same
+  thin lettering after visiting the Quest Log and Dry Dock.
+
 ## Frontier on the integrated candidate (#496)
 
 - [ ] On hardware, finish a Frontier charter and reopen the result after a

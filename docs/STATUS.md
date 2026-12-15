@@ -2,6 +2,14 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Console punctuation (#553)
+
+The thin console, Dry Dock and Quest Log share the corrected punctuation.
+Periods sit on row 6, commas descend to row 7 and percentages and brackets
+match the height of digits. The generator checks packed glyphs and rejects
+an eighth source row that would be clipped by the blank top margin.
+Letters, digits, medium headings, tile IDs and text layout are unchanged.
+
 ## Frontier result controls and inventory (#550–551)
 
 Settled Frontier results show Start for the New Game+ chooser and the shared
