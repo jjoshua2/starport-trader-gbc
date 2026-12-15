@@ -37,6 +37,13 @@ static void line(uint8_t y,const char *s){gotoxy(0,y);printf("%s",s);}
 static const palette_color_t meter_ink[4]={
     RGB(1,4,9),RGB(7,13,18),RGB(11,24,29),RGB(18,31,20)
 };
+/* On dismissal, replace only the three changed-pair tiles with
+ * striped amber segments. Keep the same tile IDs and meter footprint. */
+static const uint8_t loss_tiles[][16]={
+    {0,0, 0xe0,0xe0, 0xa0,0xa0, 0x46,0x40, 0xa6,0xa0, 0x40,0x40, 0xe0,0xe0, 0,0},
+    {0,0, 0x0e,0x0e, 0x0a,0xea, 0x04,0xe4, 0x0a,0xea, 0x04,0xe4, 0x0e,0x0e, 0,0},
+    {0,0, 0xee,0xee, 0xaa,0xaa, 0x44,0x44, 0xaa,0xaa, 0x44,0x44, 0xee,0xee, 0,0}
+};
 static const uint8_t meter_tiles[][16]={
     {0,0, 0,0, 0,0, 0x66,0, 0x66,0, 0,0, 0,0, 0,0}, /* empty */
     {0,0, 0,0, 0,0xe0, 0x06,0xe0, 0x06,0xe0, 0,0xe0, 0,0, 0,0}, /* current */
@@ -63,47 +70,54 @@ static void pay(uint8_t wage,uint16_t wages,uint8_t selected,uint8_t preview){
     set_bkg_tiles(5u,8u,2u,2u,map);
     gotoxy(8u,8u);
     if(preview){
-        if(wage)printf("+%u cr/warp",(unsigned)wage);
+        if(selected)printf("Save %u cr",(unsigned)wage);
+        else if(wage)printf("+%u cr/warp",(unsigned)wage);
         else printf("Free");
-        gotoxy(8u,9u);printf("Total %u cr",wages+wage);
+        gotoxy(8u,9u);printf("Total %u cr",selected?wages-wage:wages+wage);
     }else{
         printf("%s",selected?"Crew pay":"Hire pay");
         gotoxy(8u,9u);printf("%u cr/warp",(unsigned)wage);
     }
 }
 static uint8_t skills(const STGame *g,uint8_t id,uint8_t selected,uint8_t preview){
-    uint8_t i,x,value,after,any_gain=0u,tiles[9];
+    uint8_t i,x,value,after,kept,extent,changed=0u,tiles[9];
+    uint8_t dismiss=preview && selected;
     set_bkg_palette(6u,1u,meter_ink);
+    if(dismiss)set_bkg_palette_entry(6u,3u,RGB(31,25,12));
     VBK_REG=VBK_ATTRIBUTES;
-    set_bkg_data(77u,6u,meter_tiles[0]);
+    set_bkg_data(77u,3u,meter_tiles[0]);
+    set_bkg_data(80u,3u,dismiss?loss_tiles[0]:meter_tiles[3]);
     VBK_REG=VBK_TILES;
-    line(10u,preview?"Ship skills Now>Hire":!id?"Ship skills":selected?"Crew skills":"Hire skills");
+    line(10u,dismiss?"Ship skills Now>New":preview?"Ship skills Now>Hire":!id?"Ship skills":selected?"Crew skills":"Hire skills");
     st_ui_color_row(10u,ST_UI_HEADING);
     for(i=0u;i<4u;i++){
         uint8_t y=11u+i;
         value=(preview || !id)?st_game_effective_skill(g,i):st_mercenary_skill(g,id,i);
-        after=preview?st_game_skill_after_hire(g,id,i):value;
+        after=dismiss?st_game_skill_after_dismiss(g,selected-1u,i):
+            preview?st_game_skill_after_hire(g,id,i):value;
+        kept=dismiss?after:value;
+        extent=dismiss?value:after;
         line(y,skill_labels[i]);
         for(x=0u;x<9u;x++){
             uint8_t first=2u*x;
-            if(first>=after)tiles[x]=77u;
-            else if(first+1u<value)tiles[x]=79u;
-            else if(first<value)tiles[x]=after>value?81u:78u;
-            else tiles[x]=first+1u<after?82u:80u;
+            if(first>=extent)tiles[x]=77u;
+            else if(first+1u<kept)tiles[x]=79u;
+            else if(first<kept)tiles[x]=extent>kept?81u:78u;
+            else tiles[x]=first+1u<extent?82u:80u;
         }
         set_bkg_tiles(6u,y,9u,1u,tiles);
         if(preview){
-            gotoxy(value<10u?16u:15u,y);printf("%u%c",(unsigned)value,after>value?'>':'=');
-            if(after>value){
-                any_gain=1u;
-                fill_bkg_rect_attributes(18u,y,2u,1u,ST_UI_GOOD);
+            gotoxy(value<10u?16u:15u,y);printf("%u%c",(unsigned)value,after!=value?'>':'=');
+            if(after!=value){
+                changed=1u;
+                fill_bkg_rect_attributes(18u,y,2u,1u,dismiss?ST_UI_CAUTION:ST_UI_GOOD);
                 VBK_REG=VBK_TILES;
             }
         }
         gotoxy(after<10u?19u:18u,y);printf("%u",(unsigned)after);
     }
-    if(any_gain)st_cinematic_detail(ST_DETAIL_HIRE);
-    return any_gain;
+    if(changed)st_cinematic_detail(dismiss?ST_DETAIL_DISMISS:ST_DETAIL_HIRE);
+    return changed;
 }
 /* Keep BG1 tile zero blank while switching banks. The portrait owns it
  * again only after all shared meter cells have their final tile IDs. */
@@ -174,15 +188,18 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
     VBK_REG=VBK_TILES;
     id=selected==0u ? offer : g->mercenaries.aboard[selected-1u];
     if(!redraw || feedback==ST_TRADE_OK)st_personnel_draw_berths(3u,used,cap,ST_UI_INFO);
-    preview=(uint8_t)(!selected && hire_status==ST_TRADE_OK);
+    preview=selected?(confirm && id):(hire_status==ST_TRADE_OK);
     if(id){
         pay(st_mercenary_wage(g,id),wages,selected,preview);
     }else{
         gotoxy(6u,9u);printf("%s",selected?"Empty berth":"No local hire");
     }
     if(!skills(g,id,selected,preview) && preview){
-        line(15u,"No skill gain");
-        st_ui_color_row(15u,ST_UI_CAUTION);
+        if(confirm)line(16u,"No skill loss");
+        else{
+            line(15u,"No skill gain");
+            st_ui_color_row(15u,ST_UI_CAUTION);
+        }
     }else if(!confirm && feedback==ST_TRADE_NONE){
         st_personnel_load_rule();
         fill_bkg_rect_attributes(0u,15u,20u,1u,0x08u|ST_UI_INFO);

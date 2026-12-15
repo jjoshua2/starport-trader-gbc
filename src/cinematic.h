@@ -41,7 +41,7 @@ void st_cinematic_gauges(uint16_t hull,uint16_t maximum,uint16_t shield,uint16_t
 enum {
     ST_DETAIL_PILOT=8, ST_DETAIL_SKY, ST_DETAIL_TELLER,
     ST_DETAIL_SHOWROOM, ST_DETAIL_BAY, ST_DETAIL_CREST, ST_DETAIL_HARBOR, ST_DETAIL_DEBRIS,
-    ST_DETAIL_TRAFFIC, ST_DETAIL_RELAY, ST_DETAIL_COURIER, ST_DETAIL_HIRE, ST_DETAIL_QUEST
+    ST_DETAIL_TRAFFIC, ST_DETAIL_RELAY, ST_DETAIL_COURIER, ST_DETAIL_HIRE, ST_DETAIL_DISMISS, ST_DETAIL_QUEST
 };
 void st_cinematic_detail(uint8_t type) __banked;
 /* Menu art lives in bank 18 so the compact title fits in bank 8. */

@@ -377,14 +377,20 @@ void st_cinematic_tick(uint8_t keys) __banked {
         }
         return;
     }
-    if(scene==ST_DETAIL_HIRE){
-        /* Two soft pulses, then leave the extra segments lit. Only
-         * the taller gain pips use palette 6 ink 3 on Personnel. */
+    if(scene==ST_DETAIL_HIRE || scene==ST_DETAIL_DISMISS){
+        /* Only changed points use palette 6 ink 3 on Personnel. */
         static const palette_color_t glow[8]={
             RGB(13,30,16),RGB(10,27,14),RGB(8,24,12),RGB(7,22,11),
             RGB(8,24,12),RGB(10,27,14),RGB(13,30,16),RGB(18,31,20)
         };
-        if(!(++frame&3u))set_bkg_palette_entry(6u,3u,glow[((frame-1u)>>2u)&7u]);
+        static const palette_color_t fade[8]={
+            RGB(31,22,9),RGB(28,19,7),RGB(25,16,5),RGB(23,13,4),
+            RGB(25,16,5),RGB(28,19,7),RGB(31,22,9),RGB(31,25,12)
+        };
+        if(!(++frame&3u)){
+            uint8_t step=((frame-1u)>>2u)&7u;
+            set_bkg_palette_entry(6u,3u,scene==ST_DETAIL_HIRE?glow[step]:fade[step]);
+        }
         if(frame==64u)scene=CINE_NONE;
         return;
     }

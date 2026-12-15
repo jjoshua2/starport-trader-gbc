@@ -32,6 +32,23 @@ static void assert_preview(const uint8_t before[4],const uint8_t after[4]){
     assert(st_mercenary_hire(&g,id)==ST_TRADE_OK);
     for(i=0u;i<4u;i++)assert(st_game_effective_skill(&g,i)==after[i]);
     assert(g.credits==credits && g.galaxy.rng_state==rng && st_crew_wages(&g)==wages);
+    /* The inverse preview must match either real dismissal. In particular,
+     * dismissing slot zero moves slot one into its place. */
+    old=g;
+    for(i=0u;i<ST_MERC_SLOTS;i++){
+        STGame result=g;
+        uint8_t k;
+        uint8_t status=st_mercenary_dismiss(&result,i);
+        assert(status==(g.mercenaries.aboard[i]?ST_TRADE_OK:ST_TRADE_NONE));
+        for(k=0u;k<4u;k++)
+            assert(st_game_skill_after_dismiss(&g,i,k)==st_game_effective_skill(&result,k));
+        assert(st_crew_wages(&result)==wages-st_mercenary_wage(&g,g.mercenaries.aboard[i]));
+    }
+    assert(!memcmp(&g,&old,sizeof(g)));
+    assert(st_game_skill_after_dismiss(&g,ST_MERC_SLOTS,0u)==after[0]);
+    g.encounter.active=1u;
+    assert(st_game_skill_after_dismiss(&g,0u,0u)==after[0]);
+    g=old;
 }
 static void test_skill_preview(void){
     static const uint8_t before[5][4]={{6,6,6,6},{6,6,6,6},{5,5,5,5},{5,5,5,5},{4,4,4,4}};

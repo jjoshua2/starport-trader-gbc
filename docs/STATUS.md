@@ -1,6 +1,19 @@
-# Starport Trader development status — December 14, 2026
+# Starport Trader development status — December 15, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
+
+## Crew dismissal (#568)
+
+Select an occupied berth to see individual skills. Press A to compare
+effective ship ratings and the payroll per warp if that person leaves.
+Amber hatching shows only the points the remaining crew cannot cover.
+The hatching pulses twice and stays still with Reduced Motion. An unchanged
+ship shows “No skill loss”. B restores the individual view.
+
+Host tests compare both slots against actual dismissals. Emulator checks
+cover free service, overlapping ratings, equipment, difficulty, retained
+contracts, cancellation, the saved dismissal and a cold restart. Physical
+Chromatic viewing remains open.
 
 ## Ship and equipment comparisons (#565, #566)
 

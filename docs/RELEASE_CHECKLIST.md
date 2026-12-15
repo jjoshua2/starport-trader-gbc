@@ -16,7 +16,12 @@ replace the physical checks below.
   Check the charge gauge, blocked messages and button hints stay steady.
   Sell, return to the desired purchase, buy and verify the fitted values.
 
-## Personnel (#563)
+## Personnel (#563, #568)
+
+- [ ] On Chromatic, select an occupied berth and press A. Compare the
+  striped losses and payroll with the actual result. Check a crew member
+  whose skills are covered by another. Cancel during a pulse and verify
+  the portrait and raw ratings. Repeat with Reduced Motion enabled.
 
 - [ ] On Chromatic, compare a hire with gains and one without. Read the
   current wage, added pay, resulting total and each pair of ratings.
