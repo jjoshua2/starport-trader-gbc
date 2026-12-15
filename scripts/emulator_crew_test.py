@@ -175,10 +175,17 @@ def panel_state(p):
 
 
 def measure_recruit_return(p, expected):
+    # A full clear used to flash pale paper and expose the meter IDs as
+    # letters. Keep the portrait page's header and meter bank throughout.
+    heading = p.screen.image.crop((0, 0, 160, 32)).tobytes()
     p.button_press("up")
     try:
         for frame in range(1, 19):
-            p.tick(1, render=False)
+            p.tick(1, render=True)
+            assert p.screen.image.crop((0, 0, 160, 32)).tobytes() == heading
+            for y in range(11, 15):
+                off = 0x9800 + y * 32 + 6
+                assert bytes(p.memory[1, off:off+9]) == bytes([14])*9
             if frame == 2:
                 p.button_release("up")
             assert_speed(p)

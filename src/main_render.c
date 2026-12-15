@@ -109,7 +109,7 @@ static void apply_palette(void) {
     if(st_main_arrival_frames || st_main_page==PAGE_TITLE || st_main_page==PAGE_WARP || st_main_page==PAGE_ENCOUNTER || st_main_page==PAGE_ENDING)
         set_bkg_palette(0,1,palette_cinematic);
     else if(st_main_page==PAGE_SLOT_SELECT || st_main_page==PAGE_RANKINGS || st_main_page==PAGE_AVERAGE ||
-            st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE || st_main_page==PAGE_SERVICE_TIP ||
+            st_main_page==PAGE_HUB || st_main_page==PAGE_MAP || st_main_page==PAGE_PORT_REPORT || st_main_page==PAGE_ROSTER || st_main_page==PAGE_CREW || st_main_page==PAGE_SERVICE || st_main_page==PAGE_SERVICE_TIP ||
             (st_main_page>=PAGE_SHIP && st_main_page<=PAGE_GEAR_SELL_CONFIRM) || st_main_page==PAGE_EQUIPMENT_OVERVIEW)
         set_bkg_palette(0,1,palette_navigator);
     else set_bkg_palette(0,1,palette_classic);
@@ -168,6 +168,7 @@ void st_main_menu_audio(uint8_t key) ST_MAIN_BANKED {
 static uint8_t market_terminal_resident;
 #endif
 static uint8_t yard_resident;
+static uint8_t roster_resident;
 void st_main_draw(void) ST_MAIN_BANKED {
     uint8_t direct_market=0u;
     uint8_t pending_result=(uint8_t)(st_main_page==PAGE_RESULT_UNSAVED ||
@@ -253,6 +254,16 @@ void st_main_draw(void) ST_MAIN_BANKED {
     st_dock_fire_clear();
     st_cinematic_clear();
     st_trade_render_clear();
+    if(roster_resident){
+        if(st_main_page==PAGE_ROSTER){
+            st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback,1u);
+            return;
+        }
+        /* Erase the old picture IDs before turning their cells back into
+         * font cells. Otherwise one scan can expose the underlying ASCII. */
+        roster_resident=0u;
+        st_personnel_clear_art();
+    }
     /* The full T7 renderer overwrites all visible map/attribute cells,
      * including blank HUD/footer cells. Do not erase them twice before
      * uploading the scene. Other pages keep their existing clear paths.
@@ -474,7 +485,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(st_main_page==PAGE_LEGACY){st_ach_draw_legacy(&st_main_game);return;}
 #endif
-    if(st_main_page==PAGE_ROSTER){st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback);return;}
+    if(st_main_page==PAGE_ROSTER){
+        st_draw_mercenary_roster(&st_main_game,st_main_roster_selected,st_main_roster_confirm,st_main_roster_feedback,0u);
+        roster_resident=1u;
+        return;
+    }
     if(st_main_page==PAGE_ENCOUNTER){
         st_draw_encounter(&st_main_game,st_main_enc_feedback,&st_main_enc_choice,&st_main_enc_good,&st_main_drawn_encounter_round,st_main_enc_confirm,st_main_enc_last_action,st_main_enc_auto);
         if(st_main_enc_auto){st_draw_auto_controls(&st_main_game,st_main_enc_auto);st_auto_begin(&st_main_game);}

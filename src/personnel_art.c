@@ -71,18 +71,23 @@ void st_personnel_load_roles(void) __banked {
     st_personnel_load_rule();
 }
 void st_personnel_draw_portrait(uint8_t id) __banked {
+    static const uint8_t blank[16]={0u};
     uint8_t n,index,count;
     if(id>30u)id=0u;
     n=id?(uint8_t)((id-1u)%6u):6u;
     index=id?id-1u:0u;
     count=id?personnel_identity_counts[index]:0u;
+    /* The portrait changes shape and may reuse the previous tile IDs.
+     * Hold its window on a blank cell during the upload. */
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(87u,1u,blank);
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect(0u,5u,5u,5u,87u);
     set_bkg_palette(7u,1u,personnel_inks[id?(id-1u)/6u:0u]);
-
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,personnel_counts[n],personnel_patterns[n]);
     if(count)set_bkg_data(28u,count,personnel_identity_patterns[index]);
     VBK_REG=VBK_TILES;
     set_bkg_tiles(0u,5u,5u,5u,id?personnel_identity_maps[index]:personnel_maps[n]);
-    fill_bkg_rect_attributes(0u,5u,5u,5u,0x0fu);
     VBK_REG=VBK_TILES;
 }

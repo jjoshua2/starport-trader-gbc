@@ -22,7 +22,7 @@ static const char *const names[ST_MERC_ZEETHIBAL]={
 };
 /* Thirty stable individual portraits: six base silhouettes with unique
  * identity-specific features, not just palette changes. No relationship
- * to skills, loyalty or quest state. BG1 tiles 0..55 and 76..86. */
+ * to skills, loyalty or quest state. BG1 tiles 0..55 and 76..87. */
 static const palette_color_t personnel_text[4]={RGB(1,4,9),RGB(8,13,19),RGB(20,23,25),RGB(31,29,22)};
 /* Owner-selected C: left-hand portrait and aligned right-hand stats. */
 static const palette_color_t personnel_focus[4]={
@@ -57,10 +57,10 @@ static void pay(uint8_t wage,uint16_t wages,uint8_t selected,uint8_t preview){
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(83u,4u,credit_tiles);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(5u,8u,2u,2u,map);
     fill_bkg_rect_attributes(5u,8u,2u,2u,0x08u|ST_UI_CAUTION);
     fill_bkg_rect_attributes(8u,8u,12u,2u,ST_UI_CAUTION);
     VBK_REG=VBK_TILES;
+    set_bkg_tiles(5u,8u,2u,2u,map);
     gotoxy(8u,8u);
     if(preview){
         if(wage)printf("+%u cr/warp",(unsigned)wage);
@@ -102,38 +102,78 @@ static uint8_t skills(const STGame *g,uint8_t id,uint8_t selected,uint8_t previe
         }
         gotoxy(after<10u?19u:18u,y);printf("%u",(unsigned)after);
     }
-    fill_bkg_rect_attributes(6u,11u,9u,4u,0x0eu);
-    VBK_REG=VBK_TILES;
     if(any_gain)st_cinematic_detail(ST_DETAIL_HIRE);
     return any_gain;
 }
-void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,uint8_t feedback) ST_GAME_BANKED {
+/* Keep BG1 tile zero blank while switching banks. The portrait owns it
+ * again only after all shared meter cells have their final tile IDs. */
+static void blank_zero(void){
+    static const uint8_t blank[16]={0u};
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(0u,1u,blank);
+    VBK_REG=VBK_TILES;
+}
+void st_personnel_clear_art(void) ST_GAME_BANKED {
+    blank_zero();
+    fill_bkg_rect(18u,3u,2u,1u,0u);
+    fill_bkg_rect(0u,5u,7u,5u,0u);
+    fill_bkg_rect(6u,11u,9u,4u,0u);
+    fill_bkg_rect(0u,15u,20u,1u,0u);
+}
+
+void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,uint8_t feedback,uint8_t redraw) ST_GAME_BANKED {
     uint8_t id,offer=st_mercenary_offer(g),i,preview;
     uint8_t hire_status=st_mercenary_hire_status(g,offer);
     uint8_t used=st_crew_occupied_berths(g),cap=st_crew_capacity(g->ship_type);
     uint16_t wages=st_crew_wages(g);
     if(!confirm && !selected && offer && hire_status!=ST_TRADE_OK)feedback=hire_status;
-    set_bkg_palette(0u,1u,personnel_text);
-    st_ui_colors_begin(1u);
-    set_bkg_palette(ST_UI_GOOD,1u,personnel_focus);
-    st_console_heading(0u,ST_HEAD_ROSTER);
-    st_console_rule(2u,ST_UI_INFO);
-    st_ui_color_row(0u,ST_UI_HEADING);
-    st_ui_color_row(1u,ST_UI_INFO);
-    gotoxy(0,3);printf("Berths: %u/%u",(unsigned)used,(unsigned)cap);
-    gotoxy(0,4);printf("Wages: %u cr/warp",wages);
-    st_ui_color_row(3u,ST_UI_INFO);
-    st_ui_color_row(4u,ST_UI_CAUTION);
+    blank_zero();
+    if(redraw){
+        /* Preserve the heading, portrait area, role labels and meter
+         * attributes. Clear only fields that can shrink or change role. */
+        if(feedback==ST_TRADE_OK){
+            fill_bkg_rect(0u,4u,20u,1u,0u);
+            fill_bkg_rect(5u,5u,15u,3u,0u);
+        }
+        fill_bkg_rect(5u,8u,15u,2u,0u);
+        fill_bkg_rect_attributes(5u,5u,15u,5u,0u);
+        VBK_REG=VBK_TILES;
+        fill_bkg_rect(11u,10u,9u,1u,0u);
+        fill_bkg_rect(15u,11u,5u,4u,0u);
+        fill_bkg_rect_attributes(18u,11u,2u,4u,0u);
+        VBK_REG=VBK_TILES;
+        fill_bkg_rect(0u,15u,20u,2u,0u);
+        fill_bkg_rect_attributes(0u,15u,20u,1u,0u);
+        VBK_REG=VBK_TILES;
+    }else{
+        set_bkg_palette(0u,1u,personnel_text);
+        st_ui_colors_begin(1u);
+        set_bkg_palette(ST_UI_GOOD,1u,personnel_focus);
+        st_console_heading(0u,ST_HEAD_ROSTER);
+        st_console_rule(2u,ST_UI_INFO);
+        st_ui_color_row(0u,ST_UI_HEADING);
+        st_ui_color_row(1u,ST_UI_INFO);
+        st_ui_color_row(3u,ST_UI_INFO);
+        st_ui_color_row(4u,ST_UI_CAUTION);
+        fill_bkg_rect_attributes(6u,11u,9u,4u,0x0eu);
+        fill_bkg_rect_attributes(0u,5u,5u,5u,0x0fu);
+        VBK_REG=VBK_TILES;
+    }
+    if(!redraw || feedback==ST_TRADE_OK){
+        gotoxy(0,3);printf("Berths: %u/%u",(unsigned)used,(unsigned)cap);
+        gotoxy(0,4);printf("Wages: %u cr/warp",wages);
+    }
     for(i=0;i<3u;i++){
         id=i==0u ? offer : g->mercenaries.aboard[i-1u];
         gotoxy(5u,5u+i);
-        printf("%c%s %s",selected==i?'>':' ',i==0u?"Hire":"Crew",id ? names[id-1u] : "-");
+        putchar(selected==i?'>':' ');
+        if(!redraw || feedback==ST_TRADE_OK)
+            printf("%s %s",i==0u?"Hire":"Crew",id ? names[id-1u] : "-");
     }
     fill_bkg_rect_attributes(5u,5u+selected,15u,1u,ST_UI_GOOD);
     VBK_REG=VBK_TILES;
     id=selected==0u ? offer : g->mercenaries.aboard[selected-1u];
-    st_personnel_draw_portrait(id);
-    st_personnel_draw_berths(3u,used,cap,ST_UI_INFO);
+    if(!redraw || feedback==ST_TRADE_OK)st_personnel_draw_berths(3u,used,cap,ST_UI_INFO);
     preview=(uint8_t)(!selected && hire_status==ST_TRADE_OK);
     if(id){
         pay(st_mercenary_wage(g,id),wages,selected,preview);
@@ -145,10 +185,11 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
         st_ui_color_row(15u,ST_UI_CAUTION);
     }else if(!confirm && feedback==ST_TRADE_NONE){
         st_personnel_load_rule();
-        fill_bkg_rect(0u,15u,20u,1u,76u);
         fill_bkg_rect_attributes(0u,15u,20u,1u,0x08u|ST_UI_INFO);
         VBK_REG=VBK_TILES;
+        fill_bkg_rect(0u,15u,20u,1u,76u);
     }
+    st_personnel_draw_portrait(id);
     if(!confirm)line(16u,"Up/Dn: Select");
     st_ui_color_row(16u,ST_UI_INFO);
     if(confirm){

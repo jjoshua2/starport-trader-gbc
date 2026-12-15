@@ -12,7 +12,7 @@ Unchanged values use an equals sign. A recruit with no gain remains hireable.
 The preview uses the same effective skills and wages as the actual hire.
 
 The double-speed emulator checked eight cases including capped bonuses,
-an occupied ship, free service and no gain. Candidate redraw took 6–7
+an occupied ship, free service and no gain. Candidate redraw took four
 frames. Pixel comparisons cover the glow, settled image and Reduced Motion.
 Chromatic viewing and input checks are outstanding.
 
