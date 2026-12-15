@@ -2,6 +2,14 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Save warning restoration (#562)
+
+On the integrated ROM a failed save over Personnel could restore a wrong
+palette in the first cell of row 17. Snapshot both footer rows together
+during VBlank for each VRAM plane. The injected-failure test cancels twice
+with an extra idle interval, compares both planes and pixels, retries and
+checks all four slots and cold recovery.
+
 ## Menu feedback (#561)
 
 Records and fixed prompts suppress feedback for unused controls. Opening

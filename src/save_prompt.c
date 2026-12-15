@@ -21,17 +21,15 @@
 static STHighScores pending_result_scores;
 static uint8_t pending_result_cue;
 
-/* Use GBDK's STAT-safe byte reader. Linking the full rectangle reader
- * exceeds the fixed ROM budget of the integrated cartridge. */
+/* Snapshot both rows of one plane together during VBlank. A read during
+ * LCD transfer returns 0xff, which can look like a valid tile or palette.
+ * Keep the two short copies together, without a mid-copy audio interrupt. */
 static void read_footer(uint8_t *dst){
-    uint8_t i,*row=(uint8_t *)((LCDC_REG&0x08u)?0x9e00u:0x9a00u);
-    for(i=0u;i<20u;i++){
-        /* Keep an audio VBlank interrupt from separating the library's
-         * STAT check from its VRAM read. Release interrupts each column. */
-        __critical {
-            dst[i]=get_vram_byte(row+i);
-            dst[20u+i]=get_vram_byte(row+32u+i);
-        }
+    const uint8_t *row=(const uint8_t *)((LCDC_REG&0x08u)?0x9e00u:0x9a00u);
+    if(LCDC_REG&LCDCF_ON)wait_vbl_done();
+    __critical {
+        memcpy(dst,row,20u);
+        memcpy(dst+20u,row+32u,20u);
     }
 }
 

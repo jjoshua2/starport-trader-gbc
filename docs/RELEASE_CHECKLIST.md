@@ -6,6 +6,12 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Save warning restoration (#562)
+
+- [ ] With a writable test cartridge and a controlled failed write, cancel
+  over Personnel and Local. Inspect the footer colors, retry and reopen the
+  saved career. Leave production saves untouched.
+
 ## Menu feedback (#561)
 
 - [ ] Press Down on Rankings and A on Lifetime. Both should be quiet. Check
