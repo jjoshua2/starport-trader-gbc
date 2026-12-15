@@ -445,9 +445,12 @@ def check_sale_motion(p, reduced):
     for frame in frames:
         changed=[i//3 for i,(a,b) in enumerate(zip(frame,frames[-1])) if a!=b]
         assert all(120<=i%160 and 130<=i//160<134 for i in changed)
-    press(p,"a",settle=0)
+    # Hold through the entire transfer. A single sale must still finish
+    # its cue and leave the market visible with the exact new credits.
+    p.button_press("a")
     light=[]
-    for _ in range(60):
+    for frame in range(60):
+        if frame==40:p.button_release("a")
         p.tick(1,render=True)
         light.append(bool(p.memory[0xff40]&2))
     assert (not any(light) if reduced else 18<=sum(light)<=23),light

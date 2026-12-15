@@ -498,8 +498,11 @@ void st_cinematic_tick(uint8_t keys) __banked {
         return;
     }
     if(scene>=ST_DETAIL_PILOT){
-        if(keys && scene==ST_DETAIL_SOLD){
-            HIDE_SPRITES;hide_sprite(0u);scene=CINE_NONE;
+        /* A is still down on the commit frame. A new navigation input
+         * retires the light, including in-place tab changes. */
+        if(scene==ST_DETAIL_SOLD){
+            if(keys & (uint8_t)~J_A){HIDE_SPRITES;hide_sprite(0u);scene=CINE_NONE;}
+            else detail_tick();
             return;
         }
         if(keys && (frame>=16u || scene==ST_DETAIL_SHOWROOM)){
