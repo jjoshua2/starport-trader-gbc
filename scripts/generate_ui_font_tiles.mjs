@@ -6,7 +6,7 @@ function consoleHeader(font,heading){
  const bytes=[], seen=new Map();
  for(let c=32;c<=126;c++){
   const rows=font[String.fromCharCode(c)];
-  if(!rows||rows.length>8||rows.some(row=>row.length!==rows[0].length||row.length>6||!/^[01]+$/.test(row)))throw Error("Invalid glyph "+c);
+  if(!rows||rows.length>7||rows.some(row=>row.length!==rows[0].length||row.length>6||!/^[01]+$/.test(row)))throw Error("Invalid glyph "+c);
   const first=bytes.length;
   for(let y=0;y<8;y++){
    const line=rows[y-1];
@@ -17,6 +17,22 @@ function consoleHeader(font,heading){
   if(seen.has(key))throw Error('Ambiguous glyphs '+seen.get(key)+' / '+String.fromCharCode(c));
   seen.set(key,String.fromCharCode(c));
  }
+ // Check the packed tiles, including the blank first row, before writing
+ // the canonical font that the console, Dry Dock and Quest Log share.
+ function checkSpan(chars,top,bottom){
+  for(const ch of chars){
+   const start=(ch.charCodeAt(0)-32)*16;
+   const ink=bytes.slice(start,start+16).filter((_,i)=>i%2===0).map(Boolean);
+   if(ink.indexOf(true)!==top || ink.lastIndexOf(true)!==bottom)
+    throw Error("Unexpected ink rows for "+ch+" (expected "+top+".."+bottom+")");
+  }
+ }
+ checkSpan("0123456789#$%&@()[]{}|",1,6);
+ checkSpan("._",6,6);
+ checkSpan(",",5,7);
+ checkSpan(";",2,7);
+ checkSpan("gpqy",2,7);
+ checkSpan("j",1,7);
  const head=[];
  for(const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:"){
   const rows=heading[c];
