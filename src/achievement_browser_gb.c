@@ -11,6 +11,7 @@
 void st_ach_live_browse(const STGame *g) ST_ACH_BANKED {
     STAchUI ui;STAchView view;STUIInput input={0};
     st_cinematic_clear();
+    st_audio_play(ST_AUDIO_CONFIRM);
     st_ach_live_view(&view,g);st_ach_ui_open(&ui);
     st_ach_gb_begin(&ui,&view);input.last_keys=joypad();
     for(;;){

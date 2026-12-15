@@ -6,6 +6,11 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Menu feedback (#561)
+
+- [ ] Press Down on Rankings and A on Lifetime. Both should be quiet. Check
+  Select on Rankings opens Achievements with Confirm and B plays Cancel.
+
 ## Cartridge presentation (#557–559)
 
 - [ ] On Chromatic after a win, alternate Classic and New Game+, browse all

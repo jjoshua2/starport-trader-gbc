@@ -69,7 +69,7 @@ static uint8_t career_key(uint8_t key){
         }
         st_refresh_setup_limits();
         st_main_page=PAGE_SETUP;
-    }
+    }else return FD_DRAW;
     st_audio_play(key&J_B?ST_AUDIO_CANCEL:key&(J_A|J_START)?ST_AUDIO_CONFIRM:ST_AUDIO_MOVE);
     return FD_DRAW;
 }

@@ -115,6 +115,53 @@ static void apply_palette(void) {
     else set_bkg_palette(0,1,palette_classic);
 }
 
+/* Only sound controls the current panel handles. The caller still routes
+ * the original key, including its existing B priority and save shortcuts. */
+void st_main_menu_audio(uint8_t key) ST_MAIN_BANKED {
+    switch(st_main_page){
+    case PAGE_RETIRE:
+        key&=J_A|J_B;break;
+    case PAGE_STATS:
+        key&=J_RIGHT|J_B;break;
+    case PAGE_LIFETIME:
+        key&=J_LEFT|J_B;break;
+    case PAGE_CAREER:
+        key&=J_A|J_B|J_RIGHT|J_SELECT;break;
+    case PAGE_SLOT_SELECT:
+        key&=J_UP|J_DOWN|J_A|J_B;break;
+    case PAGE_SERVICE_TIP:
+        key&=J_UP|J_DOWN|J_LEFT|J_RIGHT|J_A|J_B;break;
+    case PAGE_SHIP_CONFIRM:
+        key&=J_LEFT|J_RIGHT|J_A|J_B|J_START;break;
+    case PAGE_SPECIAL:
+        if(st_main_campaign_feedback==ST_TRADE_OK)key&=J_B|J_START;
+        /* fall through */
+    case PAGE_GEAR_CONFIRM:
+    case PAGE_GEAR_SELL_CONFIRM:
+    case PAGE_RESTART:
+    case PAGE_ENDING:
+    case PAGE_RANKINGS:
+        key&=J_A|J_B|J_START;break;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    case PAGE_LEGACY:
+        key&=J_A|J_B|J_START;break;
+    case PAGE_LEVEL_GUIDE:
+        if(!(key&J_B) && key!=J_LEFT && key!=J_RIGHT && key!=J_A)return;
+        break;
+    case PAGE_BONUS_CONFIRM:
+    case PAGE_CHALLENGE_CONFIRM:
+        if(!(key&J_B) && key!=J_A)return;
+        break;
+#endif
+    }
+    if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
+    else if(st_main_page==PAGE_SHIP_LIST && (key & J_SELECT))st_audio_play(ST_AUDIO_COMPARE);
+    else if(key & (J_A|J_START|J_SELECT))st_audio_play(ST_AUDIO_CONFIRM);
+    else if((key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)) &&
+        !(st_main_page==PAGE_SETUP && st_main_setup_selection<4u && (key==J_LEFT || key==J_RIGHT)))
+        st_audio_play(ST_AUDIO_MOVE);
+}
+
 #ifdef ST_MARKET_TERMINAL_PREVIEW
 /* Only consecutive completed terminal draws may share BG0 assets.
  * Any other draw (including quantity, title, or arrival) invalidates. */

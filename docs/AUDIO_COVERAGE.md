@@ -14,6 +14,14 @@ music. New Game+ rankings have explicit entry and back cues.
 on a disposable Haven save. This checks routing. Speaker balance and
 physical output remain listening tests.
 
+## Ignored controls (#561)
+
+Record pages, career slots and fixed confirmation prompts filter the shared
+key sounds to their own controls. Opening Achievements from Career or
+Rankings plays Confirm. The menu test checks ignored Down on Rankings,
+New Game+ ranking entry and return, achievement entry and exit, and ignored
+Select on the career chooser. These sound checks run without changing saves.
+
 ## Four-channel score
 
 All eight scenes have new, original music. The boot interval D–A–E is a radio call that returns in the title, chart and dock music. The moon ending answers it in D major. The shared pulse and noise voices yield to effects on the first frame, including any rests in the effect. The melody and bass stay independent. Both outputs carry the complete mix.

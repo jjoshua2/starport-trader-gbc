@@ -521,12 +521,7 @@ static void press(uint8_t key){
         st_save_cartridge_options();
         draw();return;
     }
-    if(key & J_B)st_audio_play(ST_AUDIO_CANCEL);
-    else if(st_main_page==PAGE_SHIP_LIST && (key & J_SELECT))st_audio_play(ST_AUDIO_COMPARE);
-    else if(key & (J_A|J_START|J_SELECT))st_audio_play(ST_AUDIO_CONFIRM);
-    else if((key & (J_UP|J_DOWN|J_LEFT|J_RIGHT)) &&
-        !(st_main_page==PAGE_SETUP && st_main_setup_selection<4u && (key==J_LEFT || key==J_RIGHT)))
-        st_audio_play(ST_AUDIO_MOVE);
+    st_main_menu_audio(key);
     /* Pure cursor moves cannot change game state. Do not clear/redraw
      * static screens or checksum every bank just to move an arrow. */
     if(key==J_UP || key==J_DOWN){

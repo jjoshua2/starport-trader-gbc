@@ -45,8 +45,31 @@ def presentation(source, checkpoint):
                 if reduced:
                     for key in ("right", "a", "b"):
                         press(p, key)
+                # GBDK banked byte argument follows two return addresses
+                # and the saved bank. Inspect only the real sequencer entry.
+                log = []
+                def record(values):
+                    log.append(values[p.memory[p.register_file.SP + 6]])
+                cues = re.findall(r"^\s+ST_AUDIO_(\w+),", header, re.M)
+                scenes = re.findall(r"^\s+ST_MUSIC_(\w+),", header, re.M)
+                p.hook_register(*names["st_audio_play"], record, cues)
+                if not reduced:
+                    before = cartridge(p)
+                    for key, expected in (
+                        ("down", ["MOVE"]), ("down", []), ("right", ["MOVE"]),
+                        ("b", ["CANCEL"]), ("select", ["CONFIRM"]),
+                        ("b", ["CANCEL"]), ("b", ["CANCEL"]),
+                    ):
+                        log.clear()
+                        press(p, key, 175)
+                        assert log == expected, (key, log, screen_lines(p))
+                    open_title_menu(p)
+                    assert cartridge(p) == before
                 press(p, "start", 40)
                 assert "> NEW GAME+" in screen_lines(p)
+                log.clear()
+                press(p, "select", 40)
+                assert not log and "> NEW GAME+" in screen_lines(p)
                 idle_art(p, 56, reduced)
                 press(p, "up")
                 if not reduced:
@@ -63,14 +86,7 @@ def presentation(source, checkpoint):
                 if reduced:
                     continue
 
-                # GBDK banked byte argument follows two return addresses
-                # and the saved bank. Inspect only the real sequencer entry.
-                log = []
-                def record(values):
-                    log.append(values[p.memory[p.register_file.SP + 6]])
-                for fn, prefix in (("st_audio_play", "ST_AUDIO_"), ("st_audio_set_scene", "ST_MUSIC_")):
-                    values = re.findall(r"^\s+" + prefix + r"(\w+),", header, re.M)
-                    p.hook_register(*names[fn], record, values)
+                p.hook_register(*names["st_audio_set_scene"], record, scenes)
                 for key, cue, scene in (
                     ("right", "MOVE", "NAVIGATION"), ("right", "MOVE", "DOCK"),
                     ("start", "CONFIRM", "DOCK"), ("up", "MOVE", "DOCK"),
@@ -85,7 +101,7 @@ def presentation(source, checkpoint):
                     assert log == [cue, scene], (key, log, screen_lines(p))
             finally:
                 p.stop(save=False)
-    print("PASS chooser, charter and mission motion, Reduced Motion and 13 Frontier sound/scene pairs")
+    print("PASS records, browser, chooser, charter and mission motion, Reduced Motion and 13 Frontier sound/scene pairs")
 
 
 class Expedition:
