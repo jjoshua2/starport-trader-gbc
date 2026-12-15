@@ -164,7 +164,7 @@ def run(args, case):
             else:
                 tap("select"); tap("left")
                 assert value("page") == 36 and value("roster_selected") == 0
-                assert read_console_span(p, 9, 6, 14).strip() == "Ship now>hire"
+                assert read_console_span(p, 10) == "Ship skills Now>Hire"
             assert live() == game and cartridge(p) == original
             snap("before")
             before = (planes(p), pixels(p))

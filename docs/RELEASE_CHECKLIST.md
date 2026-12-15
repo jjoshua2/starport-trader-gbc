@@ -6,6 +6,14 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Personnel (#563)
+
+- [ ] On Chromatic, compare a hire with gains and one without. Read the
+  current wage, added pay, resulting total and each pair of ratings.
+  Check only the taller additions pulse twice and remain distinct with
+  Reduced Motion. Move off the candidate during a pulse, hire, check the
+  resulting ship stats and cancel a dismissal.
+
 ## Save warning restoration (#562)
 
 - [ ] With a writable test cartridge and a controlled failed write, cancel
