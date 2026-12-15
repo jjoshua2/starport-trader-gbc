@@ -127,6 +127,24 @@ class Expedition:
 
     def path(self):
         self.start("Pathfinder")
+        # The sector map filters destinations. Its cursor rules must never
+        # apply to the next captain's list of charters, even before reboot.
+        self.press("right")
+        self.expect("Haven / Map")
+        self.p.button_press("start")
+        self.p.tick(300)
+        self.p.button_release("start")
+        self.p.tick(300)
+        open_title_menu(self.p)
+        saved = bank(self.p, 2)
+        self.press("start", "a", "select")
+        self.expect("Pathfinder")
+        self.press("down")
+        self.expect("Lifeline")
+        self.press("up")
+        self.expect("Pathfinder")
+        self.press("b", "b", "b")
+        assert bank(self.p, 2) == saved
         self.reboot()
         self.expect("Gate severed", "Ember lost in 8")
         self.press("right", "right", "a", "a")

@@ -117,8 +117,7 @@ static uint8_t action(void){
 }
 static void cycle(uint8_t down){
     uint8_t n=1u;
-    if(st_main_page==PAGE_CHARTERS)n=4u;
-    else if(ui.tab==FD_STORY){
+    if(ui.tab==FD_STORY){
         while(n<3u && st_front_choices(n)!=255u)++n;
     }else if(ui.tab==FD_MAP)n=F_PORTS;
     else if(ui.tab==FD_MARKET)n=ST_GOODS;
@@ -171,7 +170,10 @@ static uint8_t execute(uint8_t a){
 static uint8_t charter_key(uint8_t key){
     if(key&J_B){st_main_page=PAGE_SETUP;st_audio_play(ST_AUDIO_CANCEL);return FD_DRAW;}
     if(key&(J_UP|J_DOWN|J_LEFT|J_RIGHT)){
-        cycle(key&(J_DOWN|J_RIGHT));st_audio_play(ST_AUDIO_MOVE);
+        /* All four charters can be inspected, independent of the last
+         * captain's map visibility, ship location or selected tab. */
+        ui.cursor=(ui.cursor+(key&(J_DOWN|J_RIGHT)?1u:3u))%4u;
+        st_audio_play(ST_AUDIO_MOVE);
     }else if(key==J_A && st_front_allowed(&ui.preview,ui.cursor+1u)){
         ui.chosen=ui.preferred=ui.cursor+1u;
         st_main_page=PAGE_SETUP;
