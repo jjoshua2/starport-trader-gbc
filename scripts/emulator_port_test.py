@@ -131,7 +131,7 @@ def check_port_report(emulator):
     press(emulator, "up")
     options = screen_lines(emulator)
     assert "FLIGHT OPTIONS" in options and options[4].endswith("OFF"), options
-    assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Saved per career",options
+    assert options[0]=="CAPTAIN SETTINGS" and options[2]=="Select: Combat",options
     def check_option_attrs(selected, speed="Medium"):
         current=screen_lines(emulator)
         assert attrs(0)==attrs(3)==bytes([1])*20 and attrs(17)==bytes([3])*20

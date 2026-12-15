@@ -13,12 +13,15 @@ uint8_t st_front_allowed(const STFrontierRecord *p,uint8_t charter) ST_GAME_BANK
 uint8_t st_front_begin(STGame *g,uint8_t charter,uint16_t wins) ST_GAME_BANKED;
 uint8_t st_front_valid(const STGame *g,uint16_t wins) ST_GAME_BANKED;
 uint8_t st_front_route(const STGame *g,uint8_t to) ST_GAME_BANKED;
+uint8_t st_front_seizure(const STGame *g,uint8_t to) ST_GAME_BANKED;
 uint8_t st_front_fly(STGame *g,uint8_t to) ST_GAME_BANKED;
 void st_front_clock(STGame *g) ST_GAME_BANKED;
 uint8_t st_front_act(STGame *g,uint8_t act) ST_GAME_BANKED;
 uint8_t st_front_job(STGame *g,uint8_t job) ST_GAME_BANKED;
 uint8_t st_front_embargo(const STFrontier *f,uint8_t port) ST_GAME_BANKED;
 uint16_t st_front_quote(const STGame *g,uint8_t good,uint8_t sell) ST_GAME_BANKED;
+uint8_t st_front_limit(const STGame *g,uint8_t good,uint8_t sell,uint8_t *limit) ST_GAME_BANKED;
+uint8_t st_front_order(STGame *g,uint8_t good,uint8_t sell,uint8_t units) ST_GAME_BANKED;
 uint8_t st_front_trade(STGame *g,uint8_t good,uint8_t sell) ST_GAME_BANKED;
 uint8_t st_front_fit(STGame *g,uint8_t item,uint8_t buy) ST_GAME_BANKED;
 uint8_t st_front_license(const STFrontierRecord *r,uint8_t item) ST_GAME_BANKED;

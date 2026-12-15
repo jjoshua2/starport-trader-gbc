@@ -8,6 +8,11 @@ replace the physical checks below.
 
 ## Frontier on the integrated candidate (#496)
 
+- [ ] On hardware, read the day-zero dock shortcuts, adjacent tab names,
+  job receipts and cargo portraits. Compare a Start tap for quantity
+  with a hold for save and exit. Check repeat speed, sealed goods,
+  withdrawal cancellation and the Silent Cargo seizure warning.
+
 - [ ] Check the host Frontier and selected-player SRAM tests. Inspect the
   `frontier/` captures in both integrated clock archives. Match the tested
   cartridge and corresponding source to the same commit.

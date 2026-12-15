@@ -7,17 +7,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu
-from emulator_interrupted_save import select_bank, bank, stride, newest
+from emulator_interrupted_save import select_bank, bank, cartridge, stride, newest
 
 OUT = Path("build/frontier")
 OUT.mkdir(parents=True, exist_ok=True)
 
 
 class Expedition:
-    def __init__(self, rom):
+    def __init__(self, rom, *, selected=False):
         self.rom = rom
         self.p = boot(rom)
-        select_bank(self.p, 0, 2)
+        if not selected:
+            select_bank(self.p, 0, 2)
         self.others = self.neighbors()
         self.timings = {"Map": [], "Flight": []}
 
@@ -60,6 +61,22 @@ class Expedition:
         self.press("a", wait=900)
         assert self.others == self.neighbors()
 
+    def fail_copy(self, keys, cause):
+        """Confirm a deliberate failure on an isolated copy of this checkpoint."""
+        with TemporaryDirectory() as tmp:
+            rom = Path(tmp) / "failure.gbc"
+            shutil.copyfile(self.rom, rom)
+            Path(str(rom) + ".ram").write_bytes(cartridge(self.p))
+            other = Expedition(rom, selected=True)
+            try:
+                other.press("a", wait=900)
+                other.press(*keys)
+                other.expect("Charter failed", cause)
+                other.reboot()
+                other.expect("Charter failed", cause)
+            finally:
+                other.p.stop(save=False)
+
     def start(self, charter):
         open_title_menu(self.p)
         self.press("start")
@@ -76,16 +93,17 @@ class Expedition:
         self.press("a")
         self.expect("UNUSED SKILL POINTS", "Frontier enabled")
         self.press("a")
-        self.expect("START A NEW CAREER")
+        self.expect("START A NEW CAREER", charter, "BEGINNER", "Cannot be undone.")
+        self.capture("replacement")
         self.press("a", wait=1200)
         self.expect(charter, "Trace signal", "Unknown signal")
         self.capture("signal-"+charter.split()[0])
         self.press("b")
         self.expect("SELECT: PORT INFO")
         self.press("select", "down")
-        self.expect("Trace signal")
+        self.expect("Trace signal", "B: Report", "2 safe jumps")
         self.press("a", "a")
-        self.expect("Signal located")
+        self.expect("Signal located", "2 safe jumps")
         target = self.rows()[6]
         self.expect("A: Map")
         self.press("a", wait=150)
@@ -104,7 +122,7 @@ class Expedition:
         self.capture("report")
         assert bytes(self.p.memory[0, 0x9940:0x994e]) == bytes(ord(c) - 32 for c in "Down: Frontier")
         self.press("right", "start")
-        self.expect("Signal located")
+        self.expect("Signal located", "B: Quests", "1 safe jump")
         self.press("b", "b")
         self.expect("PORT REPORT")
         self.press("down", "a", "a", "a", "a")
@@ -147,13 +165,48 @@ class Expedition:
         assert bank(self.p, 2) == saved
         self.reboot()
         self.expect("Gate severed", "Ember lost in 8")
-        self.press("right", "right", "a", "a")
-        self.expect("Aboard 2", "952 cr")
+        saved = cartridge(self.p)
+        self.press("left", "a", "a")
+        self.expect("Haven / News", "Down: Withdraw")
+        self.press("down", "a")
+        self.expect("Abandon charter?", "Retry needs new run", "B: Cancel")
+        self.capture("withdrawal")
+        self.press("b", "a")
+        self.expect("Down: Withdraw")
+        self.press("left", "a")
+        self.expect("License required", "B: Mission")
+        assert "A:" not in self.rows()[-1]
+        self.press("up", "a")
+        self.expect("At Spire only")
+        self.capture("blocked-repair")
+        self.press("b")
+        assert cartridge(self.p) == saved
+        self.fail_copy(("left", "down", "a", "a"), "Withdrew")
+        self.press("right", "right", "select", "a")
+        self.expect("None aboard")
+        self.press("select")
+        self.p.button_press("down")
+        self.p.tick(45)
+        self.p.button_release("down")
+        self.p.tick(90)
+        assert self.rows()[5].strip().split()[0] not in ("Water", "Furs"), self.rows()
+        for _ in range(10):
+            if "Water" in self.rows()[5]:
+                break
+            self.press("down")
+        self.press("start", "select")
+        self.expect("Quantity 12 / 12", "Total 288")
+        self.capture("quantity")
+        self.press("b")
+        assert cartridge(self.p) == saved
+        self.press("start", "up", "a")
+        self.expect("Aboard 2", "952 cr", "A: Buy 1")
         self.capture("market")
         self.press("right", "a", "a", "b")
         self.go("Cairn")
         self.press("right", "right", "right", "a", "a")
-        self.expect("Paid / standing up")
+        self.expect("Water paid 240 cr", "League")
+        self.capture("water-paid")
         self.press("b")
         self.go("Haven")
         self.press("right", "right", "right", "down", "a", "a", "b")
@@ -163,7 +216,9 @@ class Expedition:
         self.press("b", "a", "a")
         self.go("Cairn")
         self.press("right", "right", "right", "a", "a")
-        self.expect("Paid / standing up")
+        self.expect("Scan paid 180 cr", "Sign at Haven")
+        self.press("a")
+        assert "A:" not in self.rows()[-1]
         self.capture("jobs")
         self.press("b", "a", "a", "a", "a")
         self.go("Spire")
@@ -222,10 +277,19 @@ class Expedition:
         self.press("right", "right", "down", "down", "a", "a", "a")
         self.expect("Aboard 3")
         self.press("b", "a", "a")
+        self.expect("3 sealed for Cairn")
+        self.press("right", "right", "select")
+        self.expect("Food", "Cargo sealed")
+        saved = cartridge(self.p)
+        self.press("a", "start")
+        assert cartridge(self.p) == saved
+        self.capture("sealed")
+        self.press("b")
         self.go("Ember")
         self.capture("evacuation")
         self.press("a", "a")
-        self.expect("Cairn / Mission", "To Haven")
+        self.expect("Cairn / Mission", "To Haven", "Land crew at Haven")
+        assert "Deliver food" not in " ".join(self.rows())
         self.reboot()
         self.expect("To Haven")
         self.go("Haven")
@@ -240,6 +304,16 @@ class Expedition:
         self.go("Vale")
         self.press("a", "a")
         self.expect("Via Ember")
+        saved = cartridge(self.p)
+        self.press("right", "down")
+        self.expect("Charter will fail", "A: Fly B: Mission")
+        self.press("a")
+        self.expect("Fly anyway?", "B: Cancel")
+        self.capture("seizure")
+        self.press("b", "b")
+        assert cartridge(self.p) == saved
+        self.expect("Via Ember", "Ember lost in 7")
+        self.fail_copy(("right", "down", "a", "a"), "Shipment seized")
         self.go("Ember")
         self.go("Cairn")
         self.press("a", "a", "down", "a", "a")
@@ -258,6 +332,10 @@ class Expedition:
         self.press("a", "a")
         self.expect("Fire volley")
         self.capture("duel")
+        assert "B:" not in self.rows()[-1]
+        self.press("up", "a")
+        self.expect("Flee and fail?", "B: Cancel")
+        self.press("b")
         self.reboot()
         self.expect("Fire volley")
         for _ in range(6):
@@ -286,6 +364,14 @@ def first_career(rom):
         assert any(">ENGINEER:" in row for row in rows), rows
         press(p, "a", 1400)
         assert "Credits: 1000" in screen_lines(p), screen_lines(p)
+        p.tick(1, True)
+        assert "L: Market  R: Galaxy" in screen_lines(p)
+        p.screen.image.save(OUT / "dock-keys.png")
+        for key, label in (("left", "MARKET"), ("b", "PORT INFO"), ("right", "GALAXY MAP"),
+                           ("b", "PORT INFO"), ("select", "PORT REPORT"), ("up", "Select: Combat"),
+                           ("select", "COMBAT OPTIONS")):
+            press(p, key, 145)
+            assert label in " ".join(screen_lines(p)), screen_lines(p)
         print("PASS fresh profile starts Classic with 20 points and no selectable charter")
     finally:
         p.stop(save=False)

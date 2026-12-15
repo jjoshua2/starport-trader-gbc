@@ -2,6 +2,16 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Controller audit (#538–548)
+
+The dock shows its Market and Galaxy shortcuts on day zero. Captain
+Settings identifies Select for combat options. New Game+ keeps the
+difficulty and charter visible at replacement. Frontier now labels
+adjacent tabs and available actions, checks hazardous travel and
+withdrawal, protects sealed cargo and supports quantity trades.
+The controller regression exercises both cancellation and deliberate
+failures on copies of real checkpoints. Hardware review remains open.
+
 ## Frontier (#496, #498–507)
 
 [The Broken Relay](FRONTIER.md) adds an optional four-charter campaign

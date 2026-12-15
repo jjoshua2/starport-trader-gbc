@@ -104,7 +104,7 @@ static void news(void){
     uint8_t i;
     char buf[32];
     row(4u,rival(),gold);line(5u,reports[f.relation]);
-    if(f.race)count(6u,"Claim lost in",f.race,blue);
+
     if(f.stage>=F_CUT){
         line(6u,f.relay?"Exports restored":f.charter==F_SHIELD?"Blockade: ore ban":"Outage: medicine ban");
         row(7u,f.ember?losses[f.ember]:"Ember calls for aid",f.ember==F_LOST?red:blue);
@@ -118,7 +118,11 @@ static void news(void){
     row(12u,"Free 2: Pact option",green);
     line(13u,"League 2: Low rates");
     line(14u,"Wardens 2: Repairs");
-    if(f.stage>=F_CUT && f.stage<=F_COUNCIL)row(15u,"Abandon / no clear",red);
+    if(f.stage>=F_CUT && f.stage<=F_COUNCIL){
+        if(ui.confirm)row(15u,"Retry needs new run",red);
+        else if(ui.cursor)row(15u,"> Abandon charter",red);
+        else line(15u,"Down: Withdraw");
+    }
 }
 static void chart(void){
     static const char *const rule[]={"","Guild / Shipyard","Commune / Farms","Council / Mines","Republic / Lab","Wardens / Repair","Free traders"};
@@ -140,7 +144,7 @@ static void chart(void){
         st_front_info(t,&p);
         sprintf(buf,"T%u  %s",(unsigned)p.tech,rule[t]);line(10u,buf);
         if(t==F_EMBER && f.ember)row(11u,"Lost / no services",red);
-        else if(t==F_CAIRN && f.manifest==1u && !st_game_has_gadget(&g,ST_GADGET_SMUGGLER))row(11u,"Police: seizure!",red);
+        else if(st_front_seizure(&g,t))row(11u,"Police: seizure!",red);
         else if(!f.relay && t==F_CAIRN && f.standing[F_LEAGUE]>(f.patron==F_LEAGUE))line(11u,"Relief corridor");
         else if(st_front_embargo(&f,t))row(11u,f.charter==F_SHIELD?"! Ore embargo":"! Medicine embargo",red);
         else line(11u,f.visited&F_BIT(t)?"Visited":"Unvisited");
@@ -148,24 +152,56 @@ static void chart(void){
         line(10u,st_system_names[f.gate]);
         line(11u,f.job?"Close job to leave":f.passengers?"Land at Haven":"Home connection");
     }
-    row(12u,rc?(rc==F_CLOSED?"Closed":"No direct edge"):"Open / fuel covered",rc?red:green);
+    if(!rc && st_front_seizure(&g,t))row(12u,"Charter will fail",red);
+    else row(12u,rc?(rc==F_CLOSED?"Closed":"No direct edge"):"Open / fuel covered",rc?red:green);
     if(!f.ember && f.turns)count(13u,"Ember lost in",f.turns,gold);
     line(14u,"Up/down: Cycle");
-    line(15u,"A: Fly   B: Mission");
+
 }
 static void market(void){
     uint8_t k=ui.cursor;
     uint16_t q=st_front_quote(&g,k,ui.sell);
-    row(4u,ui.sell?"SELL / ONE UNIT":"BUY / ONE UNIT",gold);
-    line(5u,st_goods[k].name);count(6u,"Stock",f.stock[f.here-1u][k],blue);
+    uint8_t limit;
+    row(4u,ui.sell?"SELL":"BUY",gold);
+    line(5u,st_goods[k].name);
+    count(6u,"Stock",f.stock[f.here-1u][k],blue);
     count(7u,"Aboard",g.cargo[k],blue);
-    if(q)count(8u,"Unit cost",q,green);else row(8u,"Exports suspended",red);
-    funds(10u);count(11u,"Reserved",g.leave_empty,blue);
-    if(f.manifest && k==ST_GOOD_CRYSTALS)row(12u,"Last unit sealed",red);
-    line(14u,"Select: Buy / sell");line(15u,"Up/down: Goods");
+    if(q)count(8u,"Unit price",q,green);
+    st_front_good_art(k);
+    funds(10u);
+    if(ui.quantity){
+        uint8_t tiles[20]={0};
+        char buf[22];
+        st_front_limit(&g,k,ui.sell,&limit);
+        sprintf(buf,"Quantity %u / %u",(unsigned)ui.quantity,(unsigned)limit);
+        row(11u,buf,gold);
+        st_text_u32(tiles,st_text_append(tiles,0u,"Total "),(uint32_t)q*ui.quantity);
+        set_bkg_tiles(0u,12u,20u,1u,tiles);st_ui_color_row(12u,green);
+        line(14u,"U/D +/-1  L/R +/-5");
+        line(15u,"Select: Max / 1");
+    }else{
+        count(11u,"Reserved",g.leave_empty,blue);
+        if(f.manifest && k==ST_GOOD_CRYSTALS)row(12u,"1 crystal sealed",gold);
+        if(k==ST_GOOD_FOOD && f.charter==F_LIFE && f.stage==F_CUT && f.proof)
+            row(12u,"3 food sealed",gold);
+        line(13u,"Up/down: Goods");
+        line(14u,"Select: Buy / sell");
+        if(!st_front_block())line(15u,"Start: Quantity");
+    }
 }
 static void board(void){
     uint8_t job=f.job?f.job:ui.cursor+1u;
+    if(!f.job && f.receipt && f.here==F_CAIRN){
+        row(4u,"LAST JOB",gold);
+        if(f.receipt==3u)line(6u,"Closed / no payout");
+        else{
+            row(6u,f.receipt==F_SUPPLY?"Water paid 240 cr":"Scan paid 180 cr",green);
+            line(7u,offices[f.issuer]);
+            count(8u,"Standing",f.standing[f.issuer],green);
+        }
+        line(11u,"Return for new jobs");
+        return;
+    }
     row(4u,offices[f.job?f.issuer:job==1u?F_LEAGUE:f.rotation?F_WARDENS:F_FREE],gold);
     if(job==1u){
         line(5u,"Take 2 water");line(6u,"to Cairn / 2 bays");line(7u,"240 cr +1 League");
@@ -176,16 +212,16 @@ static void board(void){
     if(f.job){
         count(9u,"Jumps left",f.hops,gold);
         line(10u,job==2u && !f.scan?"Next: Vale":"Next: Cairn");
-        row(12u,ui.cursor?"Cancel / no pay":"File milestone",ui.cursor?red:green);
+        if(ui.cursor || !st_front_block())row(12u,ui.cursor?"Cancel / no pay":"File milestone",ui.cursor?red:green);
         line(13u,"Up/down: Change");
     }else{
         line(9u,"5 jumps / legal");
         line(10u,"No pay on expiry");
-        row(12u,f.stage==F_WARNING?"Commit first":f.here==F_HAVEN?"A: Take at Haven":"Sign at Haven",green);
+        if(f.here==F_HAVEN && f.stage!=F_WARNING)row(12u,"Sign contract",green);
         line(13u,"Up/down: Offers");
-        if(f.receipt)row(14u,f.receipt==3u?"Closed / no payout":"Paid / standing up",gold);
+        if(f.receipt==3u)row(14u,"Last job: no payout",gold);
     }
-    line(15u,"Exit needs clear");
+    if(f.job)line(14u,"Close job for exit");
 }
 static void shop(void){
     static const char *const role[]={"Vale deep scan","Rescue with 1 free","Relay: 150 for 650"};
@@ -242,9 +278,11 @@ static void objective(void){
     if(f.stage==F_CUT){
         row(6u,"Gate severed",red);
         if(f.charter==F_LIFE){
-            line(7u,!f.proof?"Buy 3 food at Vale":f.passengers?"To Haven: evacuees":
-                !f.ember?"Ember: rescue crew":"Cairn: give 3 food");
-            line(8u,"Buy via Market tab");funds(9u);
+            uint8_t food=g.cargo[ST_GOOD_FOOD];
+            line(7u,f.passengers?"To Haven: evacuees":food<3u?"Buy food at Market":
+                !f.proof?"Seal food at Vale":!f.ember?"Ember: rescue crew":"Cairn: give 3 food");
+            count(8u,"Food aboard",food,blue);
+            line(9u,f.proof?"3 sealed for Cairn":"Need 3 for Cairn");
         }else if(f.charter==F_SILENT){
             line(7u,!f.manifest?"Vale: take crystal":f.manifest==1u?"Via Ember to evade":"Cairn: hand over");
             line(8u,"Direct: confiscate");
@@ -281,10 +319,11 @@ static void home(void){
     if(lead){
         line(7u,"A lost crew calls");
         line(8u,"from a hidden gate.");
-        line(9u,g.current==f.origin?"B: Trade first":"Return here to scan.");
-        line(10u,"2 jumps once traced");
+        line(9u,g.current==f.origin?"Trade before scan":"Return here to scan.");
+        line(10u,"2 safe jumps");
     }else if(f.stage==F_SCAN){
-        count(7u,"Claim lost in",f.race,gold);
+        if(f.race>1u)line(7u,f.race==3u?"2 safe jumps":"1 safe jump");
+        else row(7u,f.race?(g.current==f.gate?"Last chance now":"0 safe jumps"):"Claim lost",red);
         line(8u,f.charter==F_SHIELD?"Rival wants control":"Share: Free pact");
         line(9u,"Reserve: League");
         line(10u,f.charter==F_SHIELD?"Late: 90 vs 75 HP":f.charter==F_PATH?"Later Vale consent":"Pact if on time");
@@ -332,9 +371,52 @@ static void mission(void){
     for(i=0u;i<3u;i++){
         a=st_front_choices(i);
         if(a==255u)break;
+        if(!i && f.charter==F_LIFE && f.here==F_CAIRN && f.stage==F_CUT && st_front_block())return;
         sprintf(buf,"%c %s",i==ui.cursor?'>':' ',option(a));row(12u+i,buf,i==ui.cursor?gold:blue);
     }
-    if(!i)line(13u,f.here?"A: Sector map":"Show on galaxy map");
+    if(!i)line(13u,f.here?"Sector map":"Show on galaxy map");
+}
+static void actions(void){
+    uint8_t a=ST_CTL_ACCEPT,b=ST_CTL_MISSION,rc=st_front_block();
+    uint8_t choice=ui.tab==FD_STORY?st_front_choices(ui.cursor):255u;
+    if(ui.confirm){
+        const char *prompt="Confirm this choice?";
+        if(ui.tab==FD_NEWS)prompt="Abandon charter?";
+        else if(ui.tab==FD_MAP)prompt="Fly anyway?";
+        else if(ui.tab==FD_BOARD && f.job && ui.cursor)prompt="Cancel without pay?";
+        else if(choice==FC_FINISH)prompt="End this career?";
+        else if(choice==F_RETREAT)prompt="Flee and fail?";
+        else if(choice==F_COMMIT)prompt="Close gate to help?";
+        row(16u,prompt,gold);
+        st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
+        return;
+    }
+    if(ui.tab==FD_STORY){
+        b=f.foe?ST_CTL_NONE:f.here?ST_CTL_MAP:ui.return_page==PAGE_PORT_REPORT?ST_CTL_REPORT:
+            ui.return_page==PAGE_QUEST_LOG?ST_CTL_QUESTS:ST_CTL_PORT;
+        if(choice==255u)a=ST_CTL_MAP;
+        else if(choice==FC_FINISH)a=ST_CTL_END;
+        else if(choice==F_RETREAT)a=ST_CTL_FLEE;
+        else if(choice==FC_FLY)a=ST_CTL_FLY;
+        else if(f.foe)a=ST_CTL_SELECT;
+    }else if(ui.tab==FD_MAP)a=ST_CTL_FLY;
+    else if(ui.tab==FD_NEWS)a=ui.cursor?ST_CTL_ABANDON:ST_CTL_NONE;
+    else if(ui.tab==FD_BOARD)a=!f.job?ST_CTL_SIGN:ui.cursor?ST_CTL_CANCEL:ST_CTL_FILE;
+    else if(ui.tab==FD_SHOP)a=ui.cursor==3u?ST_CTL_REPAIR:ST_CTL_INSTALL;
+    else if(ui.quantity){a=ui.sell?ST_CTL_SELL:ST_CTL_BUY;b=ST_CTL_CANCEL;}
+    else a=ui.sell?ST_CTL_SELL_ONE:ST_CTL_BUY_ONE;
+    if(rc){
+        a=ST_CTL_NONE;
+        if(ui.tab!=FD_MAP && !(ui.tab==FD_SHOP && ui.cursor!=3u))
+            row(15u,rc==FD_NO_SERVICE?"At Spire only":rc==FD_HULL_FULL?"Hull already full":
+                rc==FD_GO_HAVEN?(ui.tab==FD_BOARD?"Sign at Haven":"Land crew at Haven"):
+                rc==FD_GO_CAIRN?"File at Cairn":rc==FD_GO_VALE?"Visit Vale first":
+                rc==FD_NEED_RESCUE?"Rescue crew first":rc==FD_NEED_FOOD?"Need 3 food":
+                rc==FD_NEED_WATER?"Need 2 water":rc==FD_COMMIT_FIRST?"Commit first":
+                rc==FD_SEALED?"Cargo sealed":rc==F_NEED?"None aboard":
+                rc==F_SPACE?"Hold full / reserve":errors[rc],gold);
+    }
+    st_ui_action_footer(a,b,7u);
 }
 void st_front_draw(void) ST_GAME_BANKED {
     static const palette_color_t ink[]={RGB(1,4,9),RGB(5,14,21),RGB(13,23,29),RGB(31,30,25)};
@@ -360,10 +442,17 @@ void st_front_draw(void) ST_GAME_BANKED {
     case FD_NEWS:news();break;
     default:mission();break;
     }
-    if(f.here && !f.foe)row(16u,"Left/right: Tabs",blue);
+    if(f.here && !f.foe && !ui.quantity){
+        const char *left=tabs[ui.tab?ui.tab-1u:FD_COUNT-1u];
+        const char *right=tabs[ui.tab+1u==FD_COUNT?0u:ui.tab+1u];
+        uint8_t pos=19u-strlen(right);
+        memset(buf,' ',20u);
+        buf[0]='<';memcpy(buf+1,left,strlen(left));
+        buf[9]='1'+ui.tab;buf[10]='/';buf[11]='0'+FD_COUNT;
+        memcpy(buf+pos,right,strlen(right));buf[19]='>';buf[20]=0;
+        row(16u,buf,ST_UI_HEADING);
+    }
     if(ui.message)row(15u,ui.message==F_SPACE?"Hold full / reserve":ui.message==F_FUNDS?"Need more credits":
         ui.message==F_CLOSED?"Route closed":ui.message==F_NEED?"Objective missing":errors[ui.message],red);
-    if(ui.confirm)row(16u,"Confirm this choice?",gold);
-    st_ui_action_footer(ui.confirm?ST_CTL_CONFIRM:
-        ui.tab==FD_STORY && st_front_choices(0u)==255u?ST_CTL_MAP:ST_CTL_ACCEPT,ST_CTL_BACK,7u);
+    actions();
 }

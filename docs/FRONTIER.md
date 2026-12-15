@@ -38,9 +38,11 @@ Starting another captain resets standing, stock, relationships and jobs.
 
 ## The crossing
 
-A lost crew sends an unknown signal. Press B to trade first. Return to
+A lost crew sends an unknown signal. B returns to the dock, Port Report or
+Quest Log, depending on where you opened the signal. Return to
 the starting port and press **Select, Down** whenever you are ready.
-The race starts when you confirm the trace. Press **A** on the located
+The race starts when you confirm the trace. Two jumps are safe. The third
+loses the claim. Press **A** on the located
 signal to see the destination on the galaxy map, an ordinary
 reachable neighbor of the starting port. Fly there and use **Select, Down**
 from port or **Start** in the Quest Log. Publishing gives Free Captains
@@ -61,8 +63,19 @@ with the captain. Only the original 120 systems count for Cartographer.
 
 Left and Right switch between Mission, Map, Market, Jobs, Yard and News.
 Up and Down select a row. A acts, B cancels or returns to Mission.
-B on Mission opens the sector map. Select switches between buying and
-selling a unit. Hold Start to save and return to the title.
+B on a sector mission opens the map except during a duel. On the map, A
+flies immediately on an ordinary route. A guaranteed Silent Cargo seizure
+requires a second A to proceed. B cancels without consuming a jump.
+
+In Market, hold Up or Down to browse. Select switches between buying and
+selling. A trades one unit. Tap Start for quantity, then adjust by one
+with Up or Down or by five with Right or Left. Select toggles between
+one and the maximum. A trades the displayed amount and B cancels.
+Hold Start to save and return to the title.
+
+Sealing food at Vale reserves three units for Lifeline. You can sell
+surplus food. Delivering at Cairn consumes the three units. If the
+charter fails, they become ordinary cargo again.
 
 At Haven, return home freely or commit to cut the connection. Commitment
 reveals Vale, Cairn and Ember. The medicine embargo, or ore blockade on
@@ -87,7 +100,8 @@ damage before hull. A retreat or disabled hull fails the charter. The
 rival stays dead after victory.
 
 If the charter fails before reconnection, patch the exit at Cairn and
-fly home through Haven. News also offers a confirmed abandonment. A
+fly home through Haven. On News, press Down to select withdrawal, A to review and
+A again to abandon. B cancels the prompt and clears the selection. A
 failed charter can be retried on a new career. At Dawn, either keep
 sailing or end the career immediately. Completion is saved when setting
 policy. The terminal result is separate from that completion.

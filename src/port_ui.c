@@ -279,7 +279,7 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(32u,sizeof(switches_tiles)/16u,switches_tiles);
     VBK_REG=VBK_TILES;
-    gotoxy(2,2);printf("Saved per career");
+    gotoxy(2,2);printf("Select: Combat");
     gotoxy(0,3);printf("FLIGHT OPTIONS");
     st_ui_color_row(0u,ST_UI_HEADING);
     st_ui_color_row(3u,ST_UI_HEADING);

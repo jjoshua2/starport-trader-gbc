@@ -155,6 +155,10 @@ static void remove_goods(STGame *g,uint8_t k,uint8_t n){
     g->cargo[k]-=n;
     g->cost_basis[k]=g->cost_basis[k]*g->cargo[k]/old;
 }
+uint8_t st_front_seizure(const STGame *g,uint8_t to) ST_GAME_BANKED {
+    return to==F_CAIRN && g->frontier.manifest==1u &&
+           !st_game_has_gadget(g,ST_GADGET_SMUGGLER);
+}
 uint8_t st_front_fly(STGame *g,uint8_t to) ST_GAME_BANKED {
     STFrontier *f=&g->frontier;
     uint8_t rc=st_front_route(g,to),from=f->here;
@@ -175,7 +179,7 @@ uint8_t st_front_fly(STGame *g,uint8_t to) ST_GAME_BANKED {
     }
     if(f->manifest){
         if(to==F_EMBER)f->manifest=2u;
-        if(to==F_CAIRN && f->manifest!=2u && !st_game_has_gadget(g,ST_GADGET_SMUGGLER)){
+        if(st_front_seizure(g,to)){
             remove_goods(g,ST_GOOD_CRYSTALS,1u);fail(f,F_SEIZED);return F_SEIZED;
         }
     }
@@ -230,25 +234,54 @@ uint16_t st_front_quote(const STGame *g,uint8_t k,uint8_t sell) ST_GAME_BANKED {
     if(!sell && f->standing[F_LEAGUE]>=2u)price-=price/20u;
     return sell?price-price/6u:price;
 }
-uint8_t st_front_trade(STGame *g,uint8_t k,uint8_t sell) ST_GAME_BANKED {
-    STFrontier *f=&g->frontier;
+/* The quote is constant within an order. Validate the entire quantity
+ * before moving any credits, stock or cargo. Seals expire with the stage. */
+uint8_t st_front_limit(const STGame *g,uint8_t k,uint8_t sell,uint8_t *limit) ST_GAME_BANKED {
+    const STFrontier *f=&g->frontier;
     uint16_t q=st_front_quote(g,k,sell);
-    uint8_t *stock;
+    uint8_t n;
+    *limit=0u;
     if(!landed(g) || f->foe || !q)return F_BLOCKED;
-    stock=&f->stock[f->here-1u][k];
     if(sell){
-        uint32_t balance=g->credits,basis=g->cost_basis[k];
-        if(!g->cargo[k])return F_NEED;
-        if(k==ST_GOOD_CRYSTALS && g->cargo[k]==1u && f->manifest)return F_LOCKED;
-        remove_goods(g,k,1u);pay(g,q);
-        st_lifetime_sale(g,g->credits-balance,basis-g->cost_basis[k]);
+        uint8_t sealed=k==ST_GOOD_CRYSTALS && f->manifest?1u:
+            k==ST_GOOD_FOOD && f->charter==F_LIFE && f->stage==F_CUT && f->proof?3u:0u;
+        if(g->cargo[k]<=sealed)return sealed?F_LOCKED:F_NEED;
+        n=g->cargo[k]-sealed;
     }else{
-        if(!*stock)return F_SOLD;
-        if(!st_game_market_buy_space(g))return F_SPACE;
-        if(st_game_spendable(g)<q)return F_FUNDS;
-        g->credits-=q;--*stock;++g->cargo[k];g->cost_basis[k]+=q;
+        uint32_t cash=st_game_spendable(g);
+        uint8_t space=st_game_market_buy_space(g);
+        n=f->stock[f->here-1u][k];
+        if(!n)return F_SOLD;
+        if(!space)return F_SPACE;
+        if(space<n)n=space;
+        if(cash<q)return F_FUNDS;
+        if(cash<(uint32_t)n*q)n=(uint8_t)(cash/q);
+    }
+    *limit=n;
+    return F_OK;
+}
+uint8_t st_front_order(STGame *g,uint8_t k,uint8_t sell,uint8_t units) ST_GAME_BANKED {
+    uint8_t max,rc=st_front_limit(g,k,sell,&max);
+    uint16_t q;
+    if(rc)return rc;
+    if(!units || units>max)return F_NEED;
+    q=st_front_quote(g,k,sell);
+    if(sell){
+        /* Preserve the existing per-unit cost basis rounding and ledger. */
+        while(units--){
+            uint32_t balance=g->credits,basis=g->cost_basis[k];
+            remove_goods(g,k,1u);pay(g,q);
+            st_lifetime_sale(g,g->credits-balance,basis-g->cost_basis[k]);
+        }
+    }else{
+        uint32_t total=(uint32_t)q*units;
+        g->credits-=total;g->frontier.stock[g->frontier.here-1u][k]-=units;
+        g->cargo[k]+=units;g->cost_basis[k]+=total;
     }
     return F_OK;
+}
+uint8_t st_front_trade(STGame *g,uint8_t k,uint8_t sell) ST_GAME_BANKED {
+    return st_front_order(g,k,sell,1u);
 }
 uint8_t st_front_fit(STGame *g,uint8_t item,uint8_t buy) ST_GAME_BANKED {
     uint8_t i,slot=ST_SLOTS;
