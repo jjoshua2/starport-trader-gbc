@@ -20,13 +20,15 @@ STFrontDesk st_desk;
 static void tab(uint8_t page){
     uint8_t i;
     ui.tab=page;ui.confirm=ui.message=ui.cursor=ui.sell=0u;
+    ui.quantity=0u;
+    if(page==FD_MARKET)ui.cursor=ui.good;
     if(page==FD_MAP){
         for(i=0;i<F_PORTS;i++)if(!st_front_route(&g,i)){ui.cursor=i;break;}
         if(!i && f.here!=F_HAVEN)ui.cursor=F_HAVEN;
     }
 }
 void st_front_resume(void) ST_GAME_BANKED {
-    ui.return_page=PAGE_HUB;tab(FD_STORY);st_main_page=PAGE_FRONTIER;
+    ui.good=0u;ui.return_page=PAGE_HUB;tab(FD_STORY);st_main_page=PAGE_FRONTIER;
 }
 uint8_t st_front_launch(void) ST_GAME_BANKED {
     STProfileProgress p;
@@ -111,9 +113,47 @@ static uint8_t action(void){
     case FD_MARKET:return ui.sell?FC_SELL:FC_BUY;
     case FD_BOARD:return FC_JOB;
     case FD_SHOP:return ui.cursor==3u?FC_REPAIR:FC_INSTALL;
-    case FD_NEWS:return f.stage>=F_CUT && f.stage<=F_COUNCIL?F_ABORT:255u;
+    case FD_NEWS:return ui.cursor?F_ABORT:255u;
     default:return st_front_choices(ui.cursor);
     }
+}
+/* One availability decision drives both the button prompt and input.
+ * Keep the simulation's own checks in place for direct callers. */
+uint8_t st_front_block(void) ST_GAME_BANKED {
+    uint8_t rc,max;
+    switch(ui.tab){
+    case FD_MAP:return st_front_route(&g,ui.cursor);
+    case FD_MARKET:
+        rc=st_front_limit(&g,ui.cursor,ui.sell,&max);
+        return rc==F_LOCKED?FD_SEALED:rc;
+    case FD_SHOP:
+        if(ui.cursor!=3u)return st_front_fit(&g,ui.cursor+F_SURVEY,0u);
+        if(f.here!=F_SPIRE)return FD_NO_SERVICE;
+        if(g.hull==st_game_hull_max(&g))return FD_HULL_FULL;
+        if(f.standing[F_WARDENS]<2u && st_game_spendable(&g)<80u)return F_FUNDS;
+        break;
+    case FD_BOARD:
+        if(!f.job){
+            if(f.stage==F_WARNING)return FD_COMMIT_FIRST;
+            if(f.here!=F_HAVEN)return FD_GO_HAVEN;
+        }else if(!ui.cursor){
+            if(f.job==F_SURVEY_JOB && !f.scan)return f.here==F_VALE?F_OK:FD_GO_VALE;
+            if(f.here!=F_CAIRN)return FD_GO_CAIRN;
+            if(f.job==F_SUPPLY && g.cargo[0]<2u)return FD_NEED_WATER;
+        }
+        break;
+    case FD_STORY:
+        if(f.charter==F_LIFE && f.stage==F_CUT && action()==F_SITE){
+            if(f.here==F_CAIRN){
+                if(!f.proof)return FD_GO_VALE;
+                if(f.passengers)return FD_GO_HAVEN;
+                if(f.ember!=F_RESCUE)return FD_NEED_RESCUE;
+            }
+            if(f.here!=F_EMBER && g.cargo[ST_GOOD_FOOD]<3u)return FD_NEED_FOOD;
+        }
+        break;
+    }
+    return F_OK;
 }
 static void cycle(uint8_t down){
     uint8_t n=1u;
@@ -121,7 +161,7 @@ static void cycle(uint8_t down){
         while(n<3u && st_front_choices(n)!=255u)++n;
     }else if(ui.tab==FD_MAP)n=F_PORTS;
     else if(ui.tab==FD_MARKET)n=ST_GOODS;
-    else if(ui.tab==FD_BOARD)n=2u;
+    else if(ui.tab==FD_BOARD || (ui.tab==FD_NEWS && f.stage>=F_CUT && f.stage<=F_COUNCIL))n=2u;
     else if(ui.tab==FD_SHOP)n=4u;
     do{
         ui.cursor=down?(ui.cursor+1u)%n:ui.cursor?ui.cursor-1u:n-1u;
@@ -139,7 +179,10 @@ static uint8_t execute(uint8_t a){
             st_local_precache_validate(&g,st_main_tracked_world);
 #endif
         }
-    }else if(a==FC_BUY || a==FC_SELL)rc=st_front_trade(&g,ui.cursor,ui.sell);
+    }else if(a==FC_BUY || a==FC_SELL){
+        rc=st_front_order(&g,ui.cursor,ui.sell,ui.quantity?ui.quantity:1u);
+        ui.quantity=0u;
+    }
     else if(a==FC_INSTALL)rc=st_front_fit(&g,ui.cursor+F_SURVEY,1u);
     else if(a==FC_REPAIR){
         if(f.here!=F_SPIRE || g.hull==st_game_hull_max(&g))return F_ROUTE;
@@ -182,7 +225,7 @@ static uint8_t charter_key(uint8_t key){
     return FD_DRAW;
 }
 uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
-    uint8_t a,rc;
+    uint8_t a,rc,limit,step;
     if(st_main_page==PAGE_NEW_GAME)return career_key(key);
     if(st_main_page==PAGE_CHARTERS)return charter_key(key);
     if(st_main_page!=PAGE_FRONTIER){
@@ -216,20 +259,41 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
     }
     ui.message=0u;
     if(key==J_B){
-        if(ui.confirm)ui.confirm=0u;
+        if(ui.quantity)ui.quantity=0u;
+        else if(ui.confirm){
+            ui.confirm=0u;
+            if(ui.tab==FD_NEWS)ui.cursor=0u;
+        }
         else if(ui.tab!=FD_STORY)tab(FD_STORY);
         else if(!f.here)st_main_page=ui.return_page;
         else if(!f.foe)tab(FD_MAP);
         return FD_DRAW;
     }
+    if(ui.tab==FD_MARKET && (ui.quantity || key==J_START)){
+        if(st_front_limit(&g,ui.cursor,ui.sell,&limit))return FD_DRAW;
+        if(!ui.quantity)ui.quantity=1u;
+        else if(key==J_A){a=action();goto commit;}
+        else if(key==J_SELECT)ui.quantity=ui.quantity==limit?1u:limit;
+        else{
+            step=key&(J_LEFT|J_RIGHT)?5u:1u;
+            if(key&(J_RIGHT|J_UP))ui.quantity=limit-ui.quantity<step?limit:ui.quantity+step;
+            else if(key&(J_LEFT|J_DOWN))ui.quantity=ui.quantity<=step?1u:ui.quantity-step;
+        }
+        return FD_DRAW;
+    }
     if(!ui.confirm){
         if(f.here && !f.foe && (key&(J_LEFT|J_RIGHT))){
             tab((ui.tab+(key==J_RIGHT?1u:FD_COUNT-1u))%FD_COUNT);
-        }else if(key&(J_UP|J_DOWN))cycle(key==J_DOWN);
+        }else if(key&(J_UP|J_DOWN)){
+            cycle(key==J_DOWN);
+            if(ui.tab==FD_MARKET)ui.good=ui.cursor;
+        }
         else if(key==J_SELECT && ui.tab==FD_MARKET)ui.sell^=1u;
         else if(key==J_A){
+            if(st_front_block()){st_audio_play(ST_AUDIO_DENIED);return FD_DRAW;}
             a=action();
             if(a==255u){
+                if(ui.tab==FD_NEWS)return FD_DRAW;
                 if(f.here)tab(FD_MAP);
                 else{
                     /* Like the Quest Log map shortcut, only preview the named
@@ -241,7 +305,7 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
                 }
             }
             else if(a==FC_FLY || a==FC_BUY || a==FC_SELL || f.foe){
-                if((a==FC_FLY && !f.here) || a==F_RETREAT)ui.confirm=1u;
+                if((a==FC_FLY && (!f.here || st_front_seizure(&g,ui.cursor))) || a==F_RETREAT)ui.confirm=1u;
                 else goto commit;
             }else ui.confirm=1u;
         }

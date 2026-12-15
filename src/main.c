@@ -1414,6 +1414,10 @@ static void press_trade_and_travel(uint8_t key){
 static uint8_t repeat_mask(void){
     if(st_main_arrival_frames)return 0u;
     if(st_main_page==PAGE_FLIGHT_HELP)return st_practice_repeat();
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_FRONTIER && st_desk.tab==FD_MARKET)
+        return st_desk.quantity?J_UP|J_DOWN|J_LEFT|J_RIGHT:J_UP|J_DOWN;
+#endif
     if(st_main_page==PAGE_TRADE || st_main_page==PAGE_BANK_AMOUNT || st_main_page==PAGE_NAME || st_main_page==PAGE_GEAR_LIST || st_main_page==PAGE_GEAR_SELL ||
        st_main_page==PAGE_SETUP || (st_main_page==PAGE_ENCOUNTER && !st_main_enc_auto && !st_main_enc_confirm) ||
        (st_main_page==PAGE_FLIGHT_OPTIONS && st_main_flight_option==ST_PREF_COUNT) ||

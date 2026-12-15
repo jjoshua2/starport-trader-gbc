@@ -72,6 +72,37 @@ static void path(uint8_t publish){
     finish(publish?F_DECIDE:F_GRANT);
     assert(!st_front_allowed(&history,F_SHIELD));
 }
+static void quantities(void){
+    uint8_t n;
+    uint16_t q;
+    uint32_t cash;
+    start(F_LIFE,1u);
+    fly(F_VALE);
+    q=st_front_quote(&g,ST_GOOD_FOOD,0u);
+    g.credits=cash=5UL*q;
+    assert(!st_front_limit(&g,ST_GOOD_FOOD,0u,&n) && n==5u);
+    g.leave_empty=st_game_cargo_bays(&g)-4u;
+    assert(!st_front_limit(&g,ST_GOOD_FOOD,0u,&n) && n==4u);
+    assert(st_front_order(&g,ST_GOOD_FOOD,0u,5u)!=F_OK);
+    assert(!g.cargo[ST_GOOD_FOOD] && g.credits==cash);
+    assert(!st_front_order(&g,ST_GOOD_FOOD,0u,4u));
+    assert(g.credits==q && g.cargo[ST_GOOD_FOOD]==4u);
+    assert(st_front_trade(&g,ST_GOOD_FOOD,0u)==F_SPACE);
+    act(F_SITE);
+    assert(!st_front_limit(&g,ST_GOOD_FOOD,1u,&n) && n==1u);
+    assert(st_front_order(&g,ST_GOOD_FOOD,1u,2u)!=F_OK);
+    assert(g.credits==q && g.cargo[ST_GOOD_FOOD]==4u);
+    assert(!st_front_trade(&g,ST_GOOD_FOOD,1u));
+    assert(st_front_trade(&g,ST_GOOD_FOOD,1u)==F_LOCKED);
+    act(F_ABORT);
+    assert(!st_front_order(&g,ST_GOOD_FOOD,1u,3u));
+    assert(!g.cargo[ST_GOOD_FOOD] && !g.cost_basis[ST_GOOD_FOOD]);
+    assert(st_front_job(&g,F_SUPPLY)==F_ROUTE);
+    fly(F_HAVEN);
+    assert(!st_front_job(&g,F_SUPPLY));
+    cash=g.credits;
+    assert(!st_front_job(&g,0u) && f.receipt==3u && g.credits==cash);
+}
 static void relief(void){
     uint8_t i,bays;
     uint16_t price;
@@ -114,6 +145,7 @@ static void shipment(void){
     assert(g.galaxy.scenario==ST_RULE_POLICE);
     fly(F_VALE);act(F_SITE);
     assert(st_front_trade(&g,ST_GOOD_CRYSTALS,1u)==F_LOCKED);
+    assert(st_front_seizure(&g,F_CAIRN) && !st_front_seizure(&g,F_EMBER));
     assert(st_front_fly(&g,F_CAIRN)==F_SEIZED);
     assert(!g.cargo[ST_GOOD_CRYSTALS] && f.stage==F_FAILED);
     act(F_SITE);fly(F_HAVEN);fly(F_CORE);
@@ -186,7 +218,7 @@ int main(void){
     assert(!st_front_allowed(&history,F_SILENT));
     path(1u);path(0u);
     assert(history.clears==1u && history.stories==3u);
-    relief();assert(st_front_allowed(&history,F_SHIELD));
+    quantities();relief();assert(st_front_allowed(&history,F_SHIELD));
     shipment();duel();assert(history.clears==15u);
     trade_and_relief();yard();
     puts("Frontier routes, distinct clears, loss, seizure, duel and yard passed");

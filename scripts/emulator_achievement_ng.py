@@ -102,7 +102,7 @@ def gallery(source, fixture):
             press(p,'select')
             for i,title in enumerate(('NORMAL','HARD','IMPOSSIBLE','BEGINNER','EASY')):
                 scene=(i+2)%5
-                expect(p,title,'CLASSIC')
+                expect(p,title,'NG+ BASE DIFFICULTY')
                 expect_footer(p,'Next','Back')
                 mural(p,scene)
                 snap(p,'guide-'+title.lower())

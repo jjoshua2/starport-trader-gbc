@@ -19,7 +19,9 @@ static const char *const actions[ST_CTL_COUNT]={
     "Warp","Jump","Leave","Exit","Market","Quantity","Map","Route","Service","Attack","Retreat","Stop",
     "Track","Untrack","Retire","Rankings","Install pod",
     "Insure","End policy","Compare","Change","Special","Retry","Discard","Manage","Reset",
-    "Pass","Inspect","Bribe","Surrender","Pay","Salvage","Board","Give","Meet","Drink"
+    "Pass","Inspect","Bribe","Surrender","Pay","Salvage","Board","Give","Meet","Drink",
+    "Fly","Mission","Port","Report","Quests","Buy 1","Sell 1","File","Sign","Abandon",
+    "Install","Repair","End run","Flee"
 };
 static void load_caps(void){
     VBK_REG=VBK_TILES;
@@ -76,6 +78,17 @@ static const uint8_t panel_rule[16]={0,0,0,0,0,0,0,0,0,0,0,0,0,255,0,0};
 static const uint8_t panel_divider[16]={
     0,16,0,16,0,16,0,16,0,16,0,16,0,16,0,16
 };
+/* Frontier owns BG1 0..59 for its panorama. Use the next 16 tiles
+ * for the Classic commodity portrait in the terminal's blue palette. */
+void st_front_good_art(uint8_t good) ST_GAME_BANKED {
+    uint8_t i,tiles[16];
+    for(i=0;i<16u;i++)tiles[i]=60u+i;
+    VBK_REG=VBK_ATTRIBUTES;
+    set_bkg_data(60u,16u,trade_panel_tiles[good]);
+    fill_bkg_rect_attributes(16u,5u,4u,4u,8u);
+    VBK_REG=VBK_TILES;
+    set_bkg_tiles(16u,5u,4u,4u,tiles);
+}
 void st_trade_panel_art(uint8_t good) ST_GAME_BANKED {
     if(good>=ST_GOODS)return;
     VBK_REG=VBK_TILES;

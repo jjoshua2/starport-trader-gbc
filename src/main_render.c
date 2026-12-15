@@ -380,6 +380,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #endif
     if(st_main_page==PAGE_RESTART){
         st_draw_replacement(st_sram_selected_slot()+1u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        st_front_summary();
+#endif
         return;
     }
     if(st_main_page==PAGE_SHIP_LIST || st_main_page==PAGE_SHIP_CONFIRM){

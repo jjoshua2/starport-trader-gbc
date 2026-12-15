@@ -14,11 +14,15 @@ enum {
     ST_CTL_ENABLE_POLICY,ST_CTL_CANCEL_POLICY,ST_CTL_PRICES,ST_CTL_CHANGE,
     ST_CTL_SPECIAL,ST_CTL_RETRY,ST_CTL_DISCARD,ST_CTL_MANAGE,ST_CTL_RESET,
     ST_CTL_PASS,ST_CTL_INSPECT,ST_CTL_BRIBE,ST_CTL_SURRENDER,ST_CTL_PAY,
-    ST_CTL_SALVAGE,ST_CTL_BOARD,ST_CTL_GIVE,ST_CTL_MEET,ST_CTL_DRINK,ST_CTL_COUNT
+    ST_CTL_SALVAGE,ST_CTL_BOARD,ST_CTL_GIVE,ST_CTL_MEET,ST_CTL_DRINK,
+    ST_CTL_FLY,ST_CTL_MISSION,ST_CTL_PORT,ST_CTL_REPORT,ST_CTL_QUESTS,
+    ST_CTL_BUY_ONE,ST_CTL_SELL_ONE,ST_CTL_FILE,ST_CTL_SIGN,ST_CTL_ABANDON,
+    ST_CTL_INSTALL,ST_CTL_REPAIR,ST_CTL_END,ST_CTL_FLEE,ST_CTL_COUNT
 };
 #define ST_CTL_A_TILE 95u
 #define ST_CTL_B_TILE 96u
 /* Inline bank keys and precomposed quest maps own the same two tiles. */
+void st_front_good_art(uint8_t good) ST_GAME_BANKED;
 void st_ui_load_caps(void) ST_GAME_BANKED;
 /* A private renderer owns two consecutive BG0 slots and publishes its own
  * footer packet. This loads only the canonical A/B patterns, not a row. */

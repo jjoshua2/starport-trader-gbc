@@ -595,6 +595,11 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
             VBK_REG=VBK_TILES;
         }
         st_draw_encounter_notice(feedback,6u);
+        /* On launch day use the notice row, never cover encounter feedback. */
+        if(!g->days && feedback==ST_ENC_OUTCOME_ADVANCED){
+            fill_bkg_rect_attributes(0u,6u,20u,1u,0u);
+            hub_text_at(0u,6u,"L: Market  R: Galaxy",0u);
+        }
 #ifdef ST_ALL_PORTS_PREVIEW
         if(terminal_active>=3u)st_regional_focus(terminal_active-2u,selected,1u);
         else

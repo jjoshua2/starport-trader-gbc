@@ -158,8 +158,14 @@ static void setup_summary(uint8_t remaining){
     st_draw_setup_action_footer(!valid?ST_SETUP_FOOTER_BLOCKED:
         (remaining||st_main_setup_choice)?ST_SETUP_FOOTER_REVIEW:ST_SETUP_FOOTER_CONFIRM);
 }
+static const char *const names[]={"No expedition","Pathfinder","Lifeline","Silent Cargo","Frontier Shield"};
+void st_front_summary(void) ST_GAME_BANKED {
+    if(!st_desk.plus)return;
+    text_row(6u,st_desk.chosen?names[st_desk.chosen]:
+             st_main_setup_choice?rule_names[st_main_setup_choice]:"NG+ / No expedition",ST_UI_GOOD,1u);
+    text_row(7u,level_names[st_ach_setup_level(st_main_setup_choice,st_main_setup_difficulty)],ST_UI_INFO,1u);
+}
 static void setup_help(uint8_t selected){
-    static const char *const names[]={"No expedition","Pathfinder","Lifeline","Silent Cargo","Frontier Shield"};
     const char *help=selected==SETUP_FRONTIER?(st_main_setup_choice?"Challenge active":names[st_desk.chosen]):
         selected==5u?(st_desk.chosen?"Turns Frontier off":"Review before start"):
         selected==4u && (st_main_setup_choice==ST_SETUP_HARD_PLUS || st_main_setup_choice==ST_SETUP_IMP_PLUS)?

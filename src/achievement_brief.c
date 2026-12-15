@@ -5,6 +5,7 @@
 #include <string.h>
 #include "career_ui.h"
 #include "main_screen.h"
+#include "frontier_ui.h"
 #include "achievement_live.h"
 #include "scenario_rules.h"
 #include "ui_colors.h"
@@ -22,7 +23,7 @@ typedef struct {
 static const Brief guide[]={
     {"BEGINNER",{"Flee safely every","time. A hit costs","at most 25% of","your full hull.","","Skills get +1."}},
     {"EASY",{"Fleeing can fail.","One hit can take","up to a third of","your full hull.","","Skills get +1."}},
-    {"NORMAL",{"No skill bonus or","starting lottery.","One hit can take","half your hull.","","Escape is harder."}},
+    {"NORMAL",{"Level adds no","bonus or lottery.","One hit can take","half your hull.","","Escape is harder."}},
     {"HARD",{"A single hit can","destroy your ship.","Crews are tougher.","","Fewer robots and","Alien Crystals."}},
     {"IMPOSSIBLE",{"Foes fill all gear","and crew slots.","Escapes are tough.","","Skills drop by 1","to a minimum of 1."}},
     {"WARZONE",{"Pirate hot spots","draw more raiders.","","They fly tougher","ships and carry","better gear."}},
@@ -58,7 +59,7 @@ void st_draw_challenge_brief(void) __banked {
     if(classic){
         id=level;
         st_brief_classic(level);
-        tag=level>st_main_setup_max_difficulty?"WIN A MOON TO UNLOCK":"CLASSIC";
+        tag=level>st_main_setup_max_difficulty?"WIN A MOON TO UNLOCK":st_desk.plus?"NG+ BASE DIFFICULTY":"CLASSIC";
     }else{
         id=choice==ST_SETUP_IMP_PLUS?9u:rule==ST_RULE_WARZONE?5u:
             rule==ST_RULE_EMBARGO?6u:rule==ST_RULE_POLICE?7u:8u;

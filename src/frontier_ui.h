@@ -12,11 +12,16 @@ enum { FD_PASS, FD_DRAW, FD_SAVE, FD_FINISH };
 enum { FC_FLY=32, FC_JOB, FC_BUY, FC_SELL, FC_INSTALL, FC_FINISH, FC_CONTINUE, FC_REPAIR };
 typedef struct {
     uint8_t tab,cursor,confirm,message,chosen,return_page,sell,plus,preferred;
+    uint8_t good,quantity;
     STFrontierRecord preview;
 } STFrontDesk;
 extern STFrontDesk st_desk;
 uint8_t st_choose_career(void) ST_GAME_BANKED;
 uint8_t st_front_key(uint8_t key) ST_GAME_BANKED;
+enum { FD_NO_SERVICE=32, FD_HULL_FULL, FD_NEED_WATER, FD_NEED_FOOD, FD_GO_HAVEN,
+       FD_GO_VALE, FD_GO_CAIRN, FD_COMMIT_FIRST, FD_NEED_RESCUE, FD_SEALED };
+uint8_t st_front_block(void) ST_GAME_BANKED;
+void st_front_summary(void) ST_GAME_BANKED;
 void st_front_draw(void) ST_GAME_BANKED;
 uint8_t st_front_launch(void) ST_GAME_BANKED;
 void st_front_resume(void) ST_GAME_BANKED;
