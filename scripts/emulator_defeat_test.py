@@ -716,20 +716,26 @@ def screen_lines(emulator):
                 logical[14+i]=span(y,17,3)+": "+span(y,0,17)
             rows=logical
     if rows[0] in ("CREW CONTRACTS","PERSONNEL ROSTER"):
-        y,palette=3,2 if rows[0]=="CREW CONTRACTS" else 6
-        off=0x9800+32*y+18
-        if (bytes(emulator.memory[1,off:off+2])==bytes([8|palette])*2
+        off=0x9800+32*3+18
+        if (bytes(emulator.memory[1,off:off+2])==bytes([10])*2
             and all(53<=t<=55 for t in emulator.memory[0,off:off+2])):
-            rows[y]=read_console_span(emulator,y,0,18,preview=preview).strip()
+            rows[3]=read_console_span(emulator,3,0,18,preview=preview).strip()
         if rows[0]=="PERSONNEL ROSTER":
-            for y in range(10,15):
+            for y in range(5,10):
                 off=0x9800+32*y
                 if bytes(emulator.memory[1,off:off+5])==bytes([15])*5:
-                    # Only exclude exact declared graphic cells. Empty
-                    # state messages may occupy the entire right span.
-                    has_meter=(bytes(emulator.memory[1,off+15:off+20])==bytes([14])*5
-                               and all(25<=v<=27 for v in emulator.memory[0,off+15:off+20]))
-                    rows[y]=read_console_span(emulator,y,6,9 if has_meter else 14,preview=preview).strip()
+                    x=5
+                    if y>=8 and bytes(emulator.memory[1,off+5:off+7])==bytes([12])*2:
+                        tile=83+2*(y-8)
+                        if bytes(emulator.memory[0,off+5:off+7])==bytes([tile,tile+1]):
+                            x=7
+                    rows[y]=read_console_span(emulator,y,x,20-x,preview=preview).strip()
+            for y in range(11,15):
+                off=0x9800+32*y+6
+                if (bytes(emulator.memory[1,off:off+9])==bytes([14])*9 and
+                        all(77<=v<=82 for v in emulator.memory[0,off:off+9])):
+                    rows[y]=(read_console_span(emulator,y,0,6,preview=preview)+" "*9+
+                             read_console_span(emulator,y,15,5,preview=preview)).strip()
     if (footer is not None and rows[0].endswith("Quantity") and
         rows[3].startswith(("Buy: ","Sell: ","Dump: ","Jettison: ","Take: ")) and
         all(bytes(emulator.memory[0,0x9800+32*y:0x9804+32*y]) ==

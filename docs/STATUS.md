@@ -2,6 +2,20 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Hiring at a glance (#563)
+
+Personnel pairs the selected portrait with the roster and a credit icon.
+An available hire shows added pay per warp and the new total. Each short
+blue pip is one current ship skill point. Only the taller green additions
+pulse twice, then stay lit. Reduced Motion starts with the settled bars.
+Unchanged values use an equals sign. A recruit with no gain remains hireable.
+The preview uses the same effective skills and wages as the actual hire.
+
+The double-speed emulator checked eight cases including capped bonuses,
+an occupied ship, free service and no gain. Candidate redraw took 6–7
+frames. Pixel comparisons cover the glow, settled image and Reduced Motion.
+Chromatic viewing and input checks are outstanding.
+
 ## Save warning restoration (#562)
 
 On the integrated ROM a failed save over Personnel could restore a wrong

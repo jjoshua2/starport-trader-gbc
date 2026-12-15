@@ -128,29 +128,34 @@ def assert_contract_panel(p,selected,skills,occupied):
 def verify_personnel_panel(p, skills, before=None, after=None):
     """Actual background tiles, numeric meter values, and native pixels."""
     assert screen_lines(p)[0]=="PERSONNEL ROSTER"
-    assert p.memory[1,0x9800+32*6]==3
-    for i, value in enumerate(skills):
-        assert read_console_span(p,10+i,6,7).strip()==("Pilot","Fighter","Trade","Repair")[i]
+    assert p.memory[1,0x9800+32*5+5]==3
+    for i, raw in enumerate(skills):
+        y=11+i
+        assert read_console_span(p,y,0,6).strip()==("Pilot","Fight","Trade","Repair")[i]
+        now,total=(before[i],after[i]) if after is not None else (raw,raw)
         if after is not None:
-            assert screen_lines(p)[9]=="Ship now>hire"
-            assert read_console_span(p,10+i,14,5)==f"{before[i]:2d}>{after[i]:2d}"
-            start=0x9800+32*(10+i)+17
-            assert bytes(p.memory[1,start:start+2])==bytes([3 if after[i]>before[i] else 0])*2
+            assert screen_lines(p)[10]=="Ship skills Now>Hire"
+            sep=">" if total>now else "="
+            assert read_console_span(p,y,15,5)==f"{now:2d}{sep}{total:2d}"
+            start=0x9800+32*y+18
+            assert bytes(p.memory[1,start:start+2])==bytes([3 if total>now else 0])*2
         else:
-            start = 0x9800 + 32 * (10+i) + 15
-            expected = bytes(25+min(2,max(0,value-2*j)) for j in range(5))
-            assert bytes(p.memory[start:start+5]) == expected
-            assert bytes(p.memory[1,start:start+5]) == bytes([0x0e])*5
-            assert int(read_console_span(p,10+i,13,2))==value
-    for y in range(10,15):
+            assert int(read_console_span(p,y,18,2))==raw
+        start=0x9800+32*y+6
+        # Check both halves independently, including mixed and odd boundaries.
+        pips=[2]*now+[3]*(total-now)+[1]*(18-total)
+        pairs={(1,1):77,(2,1):78,(2,2):79,(3,1):80,(2,3):81,(3,3):82}
+        assert bytes(p.memory[0,start:start+9])==bytes(pairs[t] for t in zip(pips[::2],pips[1::2]))
+        assert bytes(p.memory[1,start:start+9])==bytes([14])*9
+    for y in range(5,10):
         start=0x9800+32*y
         assert bytes(p.memory[1,start:start+5]) == bytes([0x0f])*5
-    assert len(p.screen.image.crop((0,80,40,120)).getcolors(maxcolors=1600)) >= 4
+    assert len(p.screen.image.crop((0,40,40,80)).getcolors(maxcolors=1600)) >= 4
     assert p.memory[0xff4f]&1 == 0
 
 
 def portrait_pixels(p):
-    return p.screen.image.crop((0,80,40,120)).tobytes()
+    return p.screen.image.crop((0,40,40,80)).tobytes()
 
 
 def panel_state(p):
@@ -199,14 +204,12 @@ def verify_named_crew(build_rom, planner, out):
         cash = screen_lines(emulator)[3]
         open_roster(emulator)
         rows = screen_lines(emulator)
-        assert ">Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
-        preview=rows[9]=="Ship now>hire"
-        skills = [7,5,3,10] if preview else [int(read_console_span(emulator,y,13,2)) for y in range(10,14)]
-        assert len(skills) == 4 and all(1 <= s <= 10 for s in skills), rows
+        assert ">Hire Alyssa" in rows and "Berths: 0/1" in rows, rows
+        skills = [7,5,3,10]
         wage = 3 * sum(skills)
-        assert rows[14] == (f"Pay {wage}cr/warp" if preview else f"Pay: {wage} cr"), rows
-        verify_personnel_panel(emulator, skills,[5,5,5,5] if preview else None,[7,5,5,10] if preview else None)
-        assert_berth_icons(emulator,3,0,1,6)
+        assert rows[8:10] == [f"+{wage} cr/warp", f"Total {wage} cr"], rows
+        verify_personnel_panel(emulator, skills,[5,5,5,5],[7,5,5,10])
+        assert_berth_icons(emulator,3,0,1,2)
         emulator.screen.image.save(out / "mercenary-hire.png")
         portrait=portrait_pixels(emulator)
         expected=panel_state(emulator)
@@ -220,9 +223,9 @@ def verify_named_crew(build_rom, planner, out):
         assert cartridge(emulator)==before, "Roster browsing wrote SRAM"
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
-        assert "Crew: Alyssa" in rows and "Berths: 1/1" in rows, rows
+        assert "Crew Alyssa" in rows and "Berths: 1/1" in rows, rows
         assert f"Wages: {wage} cr/warp" in rows, rows
-        assert_berth_icons(emulator,3,1,1,6)
+        assert_berth_icons(emulator,3,1,1,2)
         press(emulator, "b")
         assert "PORT REPORT" in screen_lines(emulator)
         # Report owns its normal palettes; no portrait or gauge bank-1 attrs.
@@ -234,24 +237,24 @@ def verify_named_crew(build_rom, planner, out):
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         open_roster(emulator)
-        assert "Crew: Alyssa" in screen_lines(emulator)
+        assert "Crew Alyssa" in screen_lines(emulator)
         press(emulator, "down")
         press(emulator, "a")
         assert "Confirm dismissal?" in screen_lines(emulator)
         assert portrait_pixels(emulator)==portrait, "Aboard portrait differs from hiring portrait"
         emulator.screen.image.save(out / "mercenary-dismiss.png")
         press(emulator, "b")
-        assert ">Crew: Alyssa" in screen_lines(emulator)
+        assert ">Crew Alyssa" in screen_lines(emulator)
         press(emulator, "a")
         press(emulator, "a", settle=1200)
         rows = screen_lines(emulator)
-        assert "Hire: Alyssa" in rows and "Berths: 0/1" in rows, rows
+        assert "Hire Alyssa" in rows and "Berths: 0/1" in rows, rows
         assert "Wages: 0 cr/warp" in rows, rows
         emulator.stop()
         emulator = boot(rom)
         press(emulator, "a", settle=1200)
         open_roster(emulator)
-        assert ">Hire: Alyssa" in screen_lines(emulator)
+        assert ">Hire Alyssa" in screen_lines(emulator)
         assert "Berths: 0/1" in screen_lines(emulator)
         emulator.stop()
 
@@ -281,12 +284,12 @@ def verify_identity_overlay(build_rom,planner,out):
         p=boot(rom)
         press(p,"a",settle=1200)
         open_roster(p)
-        assert ">Hire: Sosumi" in screen_lines(p),screen_lines(p)
+        assert ">Hire Sosumi" in screen_lines(p),screen_lines(p)
         actual_map=bytes(p.memory[0,0x9800+32*y+x]
-                         for y in range(10,15) for x in range(0,5))
+                         for y in range(5,10) for x in range(0,5))
         assert actual_map==expected_map
         assert all(p.memory[1,0x9800+32*y+x]==0x0f
-                   for y in range(10,15) for x in range(0,5))
+                   for y in range(5,10) for x in range(0,5))
         unsigned=bool(p.memory[0xff40]&0x10)
         for tile in set(expected_map):
             address=0x8000+16*tile if unsigned else 0x9000+16*(tile if tile<128 else tile-256)

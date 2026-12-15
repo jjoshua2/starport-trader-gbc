@@ -348,6 +348,17 @@ void st_cinematic_tick(uint8_t keys) __banked {
         }
         return;
     }
+    if(scene==ST_DETAIL_HIRE){
+        /* Two soft pulses, then leave the extra segments lit. Only
+         * the taller gain pips use palette 6 ink 3 on Personnel. */
+        static const palette_color_t glow[8]={
+            RGB(13,30,16),RGB(10,27,14),RGB(8,24,12),RGB(7,22,11),
+            RGB(8,24,12),RGB(10,27,14),RGB(13,30,16),RGB(18,31,20)
+        };
+        if(!(++frame&3u))set_bkg_palette_entry(6u,3u,glow[((frame-1u)>>2u)&7u]);
+        if(frame==64u)scene=CINE_NONE;
+        return;
+    }
     if(scene>=ST_DETAIL_PILOT){
         if(keys && frame>=16u){
             HIDE_SPRITES;

@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from emulator_clock_policy import EXPECT_FAST, assert_speed
 from emulator_crew_test import (assert_berth_icons, measure_recruit_return,
     panel_state, portrait_pixels, verify_personnel_panel)
-from emulator_defeat_test import boot, open_hub_option, press, read_console_span, screen_lines
+from emulator_defeat_test import boot, open_hub_option, open_title_menu, press, read_console_span, screen_lines
 from emulator_flight_practice import check_action_footer
 from emulator_interrupted_save import BANK, cartridge, newest, stride
 from profile_startup import symbols
@@ -37,6 +37,28 @@ CASES = {
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+def check_gain_motion(p, settled, before, after, reduced=False):
+    """Sample the real redraw. Every gained pip must pulse, nothing else may."""
+    expected = {(48 + 4 * point + x, (11 + skill) * 8 + y)
+                for skill in range(4) for point in range(before[skill], after[skill])
+                for x in range(3) for y in range(1, 7)}
+    if reduced:
+        expected.clear()
+    variants = set()
+    for tick in range(24):
+        p.tick(4, render=True)
+        image = p.screen.image.convert("RGB").tobytes()
+        if image == settled:
+            continue
+        assert tick < 18, "Recruit highlight did not settle"
+        changed = {(i // 3 % 160, i // 480) for i, (a, b) in enumerate(zip(image, settled)) if a != b}
+        assert changed == expected, (len(changed), len(expected), list(changed ^ expected)[:5])
+        variants.add(image)
+    if expected:
+        assert len(variants) >= 3, "Missing recruit highlight ramp"
+    return len(variants)
 
 
 def run(args, case):
@@ -120,10 +142,16 @@ def run(args, case):
             stats("stats-before", expected_before)
             roster(); unchanged()
             rows = screen_lines(p)
-            assert rows[9] == ("Hire skills" if initial["status"] else "Ship now>hire"), rows
-            assert rows[14] == f"Pay {initial['wage']}cr/warp", rows
+            assert rows[10] == ("Hire skills" if initial["status"] else "Ship skills Now>Hire"), rows
+            wage=initial["wage"]
+            if initial["status"]:
+                assert rows[8:10]==["Hire pay",f"{wage} cr/warp"],rows
+            else:
+                assert rows[8]==(f"+{wage} cr/warp" if wage else "Free"),rows
+                assert rows[9]==f"Total {initial['wages']+wage} cr",rows
+                assert (rows[15]=="No skill gain")== (expected_before==expected_after),rows
             assert rows[4] == f"Wages: {initial['wages']} cr/warp", rows
-            assert_berth_icons(p, 3, initial["berths"], initial["capacity"], 6)
+            assert_berth_icons(p, 3, initial["berths"], initial["capacity"], 2)
             verify_personnel_panel(p, initial["raw"],
                 None if initial["status"] else expected_before,
                 None if initial["status"] else expected_after)
@@ -132,10 +160,11 @@ def run(args, case):
             if initial["status"]: assert rows[15] == "No free berth", rows
             portrait, panel = portrait_pixels(p), panel_state(p)
             capture("hire-preview")
+            settled = p.screen.image.convert("RGB").tobytes()
 
             tap("down"); unchanged()
             if initial["aboard"][0]:
-                assert screen_lines(p)[9] == "Crew skills"
+                assert screen_lines(p)[10] == "Crew skills"
                 aboard = panel_state(p)
                 tap("a"); assert value("roster_confirm")
                 check_action_footer(p, "A: Confirm B: Cancel", 0)
@@ -147,6 +176,28 @@ def run(args, case):
             elapsed = measure_recruit_return(p, panel)
             if EXPECT_FAST: assert elapsed <= 12, (case, elapsed)
             record["metrics"]["candidate-return"] = elapsed
+            record["metrics"]["pulse-variants"] = check_gain_motion(
+                p, settled, expected_before, expected_after)
+            assert panel_state(p) == panel
+            if case == "named":
+                # Select Reduced Motion using the title menu on a separate copy.
+                copy = Path(temp) / "reduced.gbc"
+                shutil.copyfile(args.rom, copy)
+                copy.with_suffix(".gbc.ram").write_bytes(original)
+                q = boot(copy)
+                try:
+                    open_title_menu(q)
+                    for key in ("right", "a", "b"):
+                        press(q, key)
+                    press(q, "a", 1200)
+                    press(q, "select")
+                    reduced_save = cartridge(q)
+                    press(q, "left", 20)
+                    assert panel_state(q) == panel
+                    check_gain_motion(q, settled, expected_before, expected_after, reduced=True)
+                    assert cartridge(q) == reduced_save
+                finally:
+                    q.stop(save=False)
             assert portrait_pixels(p) == portrait
             unchanged(); assert not calls
             leave(); unchanged(); roster(); unchanged()
@@ -179,15 +230,16 @@ def run(args, case):
                 assert newest(saved[:BANK], stride(saved[:BANK]))[1] == \
                     (newest(original[:BANK], stride(original[:BANK]))[1] + 1) % (1 << 32)
                 assert screen_lines(p)[4] == f"Wages: {after['wages']} cr/warp"
+                assert screen_lines(p)[15]==rows[5].split()[-1]+" joined"
                 capture("hired")
                 # The same person retains the same portrait and raw ratings
                 # when selected aboard; preview-only comparisons disappear.
                 index = after["aboard"].index(initial["offer"]) + 1
                 for _ in range(index): tap("down")
-                assert screen_lines(p)[9] == "Crew skills"
+                assert screen_lines(p)[10] == "Crew skills"
                 assert portrait_pixels(p) == portrait
                 for i, raw in enumerate(initial["raw"]):
-                    assert int(read_console_span(p, 10 + i, 13, 2)) == raw
+                    assert int(read_console_span(p, 11 + i, 18, 2)) == raw
                 capture("aboard"); unchanged()
                 tap("a"); assert value("roster_confirm")
                 tap("b"); assert not value("roster_confirm")

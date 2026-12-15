@@ -17,7 +17,6 @@ static const palette_color_t personnel_inks[5][4]={
     {RGB(1,4,9),RGB(12,8,17),RGB(22,17,26),RGB(31,27,30)},
     {RGB(1,4,9),RGB(9,11,20),RGB(14,21,30),RGB(26,30,31)}
 };
-static const palette_color_t meter_ink[4]={RGB(1,4,9),RGB(7,14,21),RGB(15,30,20),RGB(25,31,28)};
 /* Two pips per tile: unlit / first lit / both lit. Four-pixel high
  * indicator bars; the explicit printed skill is authoritative. */
 static const uint8_t meter_tiles[48]={
@@ -78,13 +77,12 @@ void st_personnel_draw_portrait(uint8_t id) __banked {
     index=id?id-1u:0u;
     count=id?personnel_identity_counts[index]:0u;
     set_bkg_palette(7u,1u,personnel_inks[id?(id-1u)/6u:0u]);
-    set_bkg_palette(6u,1u,meter_ink);
+
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(0u,personnel_counts[n],personnel_patterns[n]);
-    set_bkg_data(25u,3u,meter_tiles);
     if(count)set_bkg_data(28u,count,personnel_identity_patterns[index]);
     VBK_REG=VBK_TILES;
-    set_bkg_tiles(0u,10u,5u,5u,id?personnel_identity_maps[index]:personnel_maps[n]);
-    fill_bkg_rect_attributes(0u,10u,5u,5u,0x0fu);
+    set_bkg_tiles(0u,5u,5u,5u,id?personnel_identity_maps[index]:personnel_maps[n]);
+    fill_bkg_rect_attributes(0u,5u,5u,5u,0x0fu);
     VBK_REG=VBK_TILES;
 }

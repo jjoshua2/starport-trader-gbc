@@ -289,17 +289,14 @@ def check_wild(build_rom, planner, out):
         press(emulator, "b")
         press(emulator, "left")
         rows = screen_lines(emulator)
-        preview=rows[9]=="Ship now>hire"
-        assert ">Hire: Zeethibal" in rows and rows[14]==("Pay 0cr/warp" if preview else "Pay: 0 cr"), rows
-        # Verify the actual label and right-aligned numeric cells separately.
-        # A two-digit skill has two spaces after Pilot in the new roster.
-        assert read_console_span(emulator,10,6,7).strip()=="Pilot", rows
-        assert read_console_span(emulator,10,17 if preview else 13,2)=="10", rows
-        assert read_console_span(emulator,11,6,7).strip()=="Fighter", rows
-        assert read_console_span(emulator,11,17 if preview else 13,2).strip()=="8", rows
+        assert ">Hire Zeethibal" in rows and rows[8:10]==["Free","Total 0 cr"], rows
+        assert read_console_span(emulator,11,0,6).strip()=="Pilot", rows
+        assert read_console_span(emulator,11,18,2)=="10", rows
+        assert read_console_span(emulator,12,0,6).strip()=="Fight", rows
+        assert read_console_span(emulator,12,18,2).strip()=="8", rows
         emulator.screen.image.save(out / "campaign-zeethibal.png")
         press(emulator, "a", settle=1200)
-        assert "Crew: Zeethibal" in screen_lines(emulator)
+        assert "Crew Zeethibal" in screen_lines(emulator)
         emulator.stop()
 
         emulator = boot(rom)
@@ -307,7 +304,7 @@ def check_wild(build_rom, planner, out):
         press(emulator, "select")
         press(emulator, "left")
         rows = screen_lines(emulator)
-        assert "Crew: Zeethibal" in rows and "Wages: 0 cr/warp" in rows, rows
+        assert "Crew Zeethibal" in rows and "Wages: 0 cr/warp" in rows, rows
         emulator.stop()
 
 
