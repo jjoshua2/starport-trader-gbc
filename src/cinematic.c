@@ -498,6 +498,10 @@ void st_cinematic_tick(uint8_t keys) __banked {
         return;
     }
     if(scene>=ST_DETAIL_PILOT){
+        if(keys && scene==ST_DETAIL_SOLD){
+            HIDE_SPRITES;hide_sprite(0u);scene=CINE_NONE;
+            return;
+        }
         if(keys && (frame>=16u || scene==ST_DETAIL_SHOWROOM)){
             if(scene==ST_DETAIL_PORT)scene=ST_DETAIL_TRAFFIC;
             HIDE_SPRITES;

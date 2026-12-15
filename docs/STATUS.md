@@ -2,6 +2,14 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Bank forecasts (#573)
+
+The amount editor keeps the current account above the controls and the
+projected credits and debt below them. Select toggles maximum and zero.
+Zero shows NO CHANGE. Interest is a travel cost. A small idle glint
+alternates between the two bullion stacks unless Reduced Motion is set.
+Quick +/-500 actions and the actual bank transactions are unchanged.
+
 ## Cargo, travel and dock forecasts (#569–571)
 
 The quantity panel shows the hold before and after the edit, including

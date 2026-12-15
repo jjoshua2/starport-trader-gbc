@@ -6,6 +6,13 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Bank forecasts (#573)
+
+- [ ] Borrow, partially repay and clear a loan. Match each pair of
+  forecast figures to the resulting ledger. Try zero, maximum, a change
+  of step and Cancel. Check that idle light stays on the gold and that
+  Reduced Motion leaves the vault still.
+
 ## Cargo, fuel and repair forecasts (#569–571)
 
 - [ ] Hold Up, switch Max/1 and cancel a purchase and orbital sale. Check

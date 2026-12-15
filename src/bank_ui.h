@@ -12,7 +12,7 @@ enum {
     ST_BANK_FEEDBACK_NO_LOAN,ST_BANK_FEEDBACK_NO_REPAY
 };
 uint8_t st_bank_edit_open(const STGame *g,STBankAmount *edit,uint8_t repay) ST_GAME_BANKED;
-void st_bank_edit_key(STBankAmount *edit,uint8_t key) ST_GAME_BANKED;
+void st_bank_edit_key(const STGame *g,STBankAmount *edit,uint8_t key) ST_GAME_BANKED;
 uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED;
 void st_draw_bank(const STGame *g,uint8_t feedback) ST_GAME_BANKED;
 #ifndef ST_BANK_LEDGER_REFERENCE

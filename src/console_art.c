@@ -223,6 +223,10 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
     case ST_DETAIL_SKY:
         glint(0u,(frame&128u)?20u:113u,(frame&128u)?18u:17u,i);
         break;
+    case ST_DETAIL_VAULT:
+        /* Alternate between the two stacks of bullion in the strip. */
+        glint(0u,(frame&128u)?132u:16u,14u,i);
+        break;
     case ST_DETAIL_SOLD:
         /* The price list has two empty cells before Cr. The profit
          * terminal has a track in the header instead. */

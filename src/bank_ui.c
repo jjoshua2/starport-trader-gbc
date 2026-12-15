@@ -4,6 +4,7 @@
 #pragma bank 18
 #include "ui_controls.h"
 #include "console_art.h"
+#include "cinematic.h"
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <gbdk/console.h>
@@ -68,7 +69,7 @@ void st_finance_medium_heading(const char *label) __banked;
 #endif
 
 static void balances(const STGame *g){
-    gotoxy(0,4);printf("ACCOUNT BALANCE");
+    gotoxy(0,4);printf("CURRENT BALANCE");
     bank_field(5u,"Credits: ",g->credits,0u);
     bank_field(6u,"Debt: ",g->debt,0u);
     st_ui_color_row(5u,ST_UI_INFO);
@@ -82,15 +83,26 @@ uint8_t st_bank_edit_open(const STGame *g,STBankAmount *edit,uint8_t repay) ST_G
     edit->step=100UL;
     return edit->limit!=0UL;
 }
-void st_bank_edit_key(STBankAmount *edit,uint8_t key) ST_GAME_BANKED {
+/* The editor clamps each proposal to the actual loan/repayment limit.
+ * Interest belongs to the next voyage, not the transaction. */
+static void proposal(const STGame *g,const STBankAmount *edit,uint8_t clear){
+    uint32_t amount=edit->amount;
+    uint32_t debt=edit->repay?g->debt-amount:g->debt+amount;
+    bank_field(10u,"Amount: ",amount,clear);
+    gotoxy(0,11);printf(!amount?"NO CHANGE    ":edit->repay?"AFTER PAYMENT":"AFTER LOAN");
+    bank_field(12u,"Credits: ",edit->repay?g->credits-amount:g->credits+amount,clear);
+    bank_field(13u,"Debt: ",debt,clear);
+    st_ui_color_row(13u,debt>=ST_BANK_DEBT_WARNING?ST_UI_DANGER:debt?ST_UI_CAUTION:ST_UI_GOOD);
+}
+void st_bank_edit_key(const STGame *g,STBankAmount *edit,uint8_t key) ST_GAME_BANKED {
     uint32_t previous_amount=edit->amount,previous_step=edit->step;
     if(key & J_SELECT)edit->amount=edit->amount==edit->limit?0UL:edit->limit;
     else if(key & J_LEFT){if(edit->step>1UL)edit->step/=10UL;}
     else if(key & J_RIGHT){if(edit->step<10000000UL)edit->step*=10UL;}
     else if(key & (J_UP|J_DOWN))
         edit->amount=st_ui_amount(edit->amount,edit->limit,edit->step,(uint8_t)((key & J_UP)!=0u));
-    if(edit->amount!=previous_amount)bank_field(10u,"Amount: ",edit->amount,1u);
-    if(edit->step!=previous_step)bank_field(12u,"Step: ",edit->step,1u);
+    if(edit->amount!=previous_amount)proposal(g,edit,1u);
+    if(edit->step!=previous_step)bank_field(9u,"Step: ",edit->step,1u);
 }
 uint8_t st_bank_edit_commit(STGame *g,const STBankAmount *edit) ST_GAME_BANKED {
     uint32_t changed=edit->repay?st_game_repay(g,edit->amount):st_game_borrow(g,edit->amount);
@@ -223,18 +235,19 @@ void st_draw_bank_amount(const STGame *g,const STBankAmount *edit) ST_GAME_BANKE
     gotoxy(0,3);printf(edit->repay?"REPAY DEBT":"BORROW CREDITS");
 #endif
     balances(g);
+    gotoxy(0,7);printf("Interest: 10%%/warp");
     bank_field(8u,"Maximum: ",edit->limit,0u);
-    gotoxy(0,9);printf(edit->repay?"PROPOSED PAYMENT":"PROPOSED LOAN");
-    bank_field(10u,"Amount: ",edit->amount,0u);
-    bank_field(12u,"Step: ",edit->step,0u);
+    bank_field(9u,"Step: ",edit->step,0u);
+    proposal(g,edit,0u);
     gotoxy(1,14);printf("Up/Dn: +/- step");
     gotoxy(1,15);printf("L/R:   Step size");
     gotoxy(1,16);printf("SEL:   Max / zero");
     st_ui_action_footer(ST_CTL_CONFIRM,ST_CTL_CANCEL,7u);
-    st_ui_color_row(8u,ST_UI_INFO);
-    st_ui_color_row(9u,ST_UI_HEADING);
+    st_ui_color_row(9u,ST_UI_INFO);
     st_ui_color_row(10u,ST_UI_INFO);
+    st_ui_color_row(11u,ST_UI_HEADING);
     st_ui_color_row(12u,ST_UI_INFO);
+    st_cinematic_detail(ST_DETAIL_VAULT);
 }
 
 /* Keep insurance display with the other infrequent bank screens. */

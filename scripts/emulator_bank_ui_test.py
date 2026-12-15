@@ -11,6 +11,31 @@ def bank_rows(p):
     rows = screen_lines(p)
     return int(rows[8].split(":")[1]), int(rows[9].split(":")[1])
 
+def forecast(p, cash, debt, amount, repay=False):
+    rows=screen_lines(p)
+    assert rows[5:8]==[f"Credits: {cash}",f"Debt: {debt}","Interest: 10%/warp"],rows
+    assert rows[10]==f"Amount: {amount}",rows
+    assert rows[11]==("NO CHANGE" if not amount else "AFTER PAYMENT" if repay else "AFTER LOAN"),rows
+    delta=-amount if repay else amount
+    assert rows[12:14]==[f"Credits: {cash+delta}",f"Debt: {debt+delta}"],rows
+    expect_color(p,13,5 if debt+delta>=75000 else 4 if debt+delta else 3)
+    return cash+delta,debt+delta
+
+
+def check_vault(p):
+    # At native resolution only the bullion in the strip may move.
+    still=p.screen.image.convert("RGB").tobytes()
+    positions=set()
+    for _ in range(270):
+        p.tick(1,render=True)
+        if p.memory[0xff40]&2:
+            positions.add((p.memory[0xfe00],p.memory[0xfe01]))
+            assert all(not p.memory[0xfe00+4*i] for i in range(1,40))
+        image=p.screen.image.convert("RGB").tobytes()
+        assert image[:8*480]==still[:8*480] and image[24*480:]==still[24*480:]
+    assert positions=={(30,24),(30,140)},positions
+
+
 def snapshot(p):
     return bytes(p.memory[0, 0xA000:0xBFFF]) + bytes([p.memory[0, 0xBFFF]])
 
@@ -132,19 +157,23 @@ def check(p):
     assert rows[3] == "BORROW CREDITS" and rows[8] == f"Maximum: {limit}", rows
     check_bank_heading(p,world,True)
     expect_color(p,3,1);expect_color(p,10,2);expect_color(p,12,2)
+    forecast(p,credits,debt,500)
+    check_vault(p)
     initial=tilemap(p)
     press(p, "select")
     assert screen_lines(p)[10] == f"Amount: {limit}"
+    forecast(p,credits,debt,limit)
     maximum=tilemap(p)
-    assert all(initial[y]==maximum[y] for y in range(18) if y!=10)
+    assert all(initial[y]==maximum[y] for y in range(18) if y not in (10,12,13))
     press(p, "select")
     assert screen_lines(p)[10] == "Amount: 0"
+    forecast(p,credits,debt,0)
     zero=tilemap(p)
     max_frames=measure(p,"select",maximum)
     zero_frames=measure(p,"select",zero)
     press(p,"right")
     large_step=tilemap(p)
-    assert all(zero[y]==large_step[y] for y in range(18) if y!=12)
+    assert all(zero[y]==large_step[y] for y in range(18) if y!=9)
     press(p,"left")
     assert tilemap(p)==zero
     step_frames=measure(p,"right",large_step)
@@ -160,8 +189,9 @@ def check(p):
     press(p, "left")  # step 1
     press(p, "down")  # 389
     assert screen_lines(p)[10] == "Amount: 389", screen_lines(p)
+    projected=forecast(p,credits,debt,389)
     press(p, "a")
-    assert bank_rows(p) == (credits + 389, 389)
+    assert bank_rows(p) == projected == (credits + 389, 389)
     expect_hall_color(p,9,4);expect_hall_color(p,17,3)
     press(p, "down")
     assert screen_lines(p)[3] == "REPAY DEBT"
@@ -176,12 +206,14 @@ def check(p):
     for _ in range(3):
         press(p, "up")
     assert screen_lines(p)[10] == "Amount: 123"
+    projected=forecast(p,credits+389,389,123,True)
     press(p, "a")
-    assert bank_rows(p) == (credits + 266, 266)
+    assert bank_rows(p) == projected == (credits + 266, 266)
     press(p, "down")
     assert screen_lines(p)[10] == "Amount: 266"
+    projected=forecast(p,credits+266,266,266,True)
     press(p, "a")
-    assert bank_rows(p) == (credits, 0)
+    assert bank_rows(p) == projected == (credits, 0)
     # Retain legacy quick steps and coverage.
     press(p, "a")
     assert bank_rows(p) == (credits + 500, 500)
