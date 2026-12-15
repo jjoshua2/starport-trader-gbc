@@ -6,6 +6,7 @@ All subsequent state changes are ordinary controller input to the ROM.
 """
 import argparse
 from pathlib import Path
+from emulator_resource_track import check_track
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
@@ -50,8 +51,12 @@ def check_panel(p, good, mode, price):
     assert read_console_span(p,10,0,10).strip()=="Quantity"
     assert read_console_span(p,10,11,9).strip()=="Total"
     assert bytes(p.memory[1,0x9800+32*3:0x9800+32*3+20])==bytes([5])*20
-    assert bytes(p.memory[0,0x9800+32*16:0x9800+32*16+20])==bytes([208])*20
-    assert bytes(p.memory[1,0x9800+32*16:0x9800+32*16+20])==bytes([2])*20
+    hold = read_console_span(p,16,0,15).strip()
+    assert hold.startswith("Hold "), hold
+    used, after, cap = map(int, hold[5:].replace(">", "/").split("/"))
+    assert used + int(rows[8].split()[-1]) == cap
+    assert after == used + (1 if mode == "Buy" else -1)
+    check_track(p,15,16,210,0,used,after,cap)
     at = glyph_address(p, 192)
     assert bytes(p.memory[0, at:at+256]) == patterns[good*256:(good+1)*256]
     off = 0x9800 + 32*17
@@ -126,8 +131,11 @@ def capture(rom, planner, output, baseline):
                                 updated = screen_lines(p)
                                 assert updated[10] == f"Quantity: 2 / {limit}", updated
                                 assert updated[11] == f"Total: {price*2}", updated
+                                used, cap = map(int,market[0].split("HOLD ")[1].split("/"))
+                                assert read_console_span(p,16,0,15).strip() == f"Hold {used}>{used+2}/{cap}"
+                                check_track(p,15,16,210,0,used,used+2,cap)
                                 current = p.screen.image.convert("RGB")
-                                for box in ((0,24,160,32),(0,40,40,72),(0,80,160,88),(0,112,160,144)):
+                                for box in ((0,24,160,32),(0,40,40,72),(0,80,160,88),(0,112,160,128),(0,136,160,144)):
                                     assert current.crop(box).tobytes() == image.crop(box).tobytes()
                     assert image.size == (160,144)
                     image.save(output/f"trade-panel-{mode.lower()}-{good:02d}.png")

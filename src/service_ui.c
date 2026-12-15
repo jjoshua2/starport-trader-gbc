@@ -15,6 +15,9 @@ ST_PROFILE_POINT(hub_scene)
 ST_PROFILE_POINT(hub_hud)
 ST_PROFILE_POINT(hub_done)
 
+#include "resource_preview.h"
+#include "cinematic.h"
+#include "yard_preview.h"
 #include "service_ui.h"
 #include "departure_guidance.h"
 #include "crew.h"
@@ -316,6 +319,11 @@ static void dock_status(const STGame *g,uint8_t row){
     dock_gauge(8u,row,g->hull,st_game_hull_max(g));
     VBK_REG=VBK_TILES;
 }
+static void service_tracks(const STGame *g,const STServiceQuote *q){
+    st_resource_track(1u,7u,204u,6u,g->fuel,g->fuel+q->fuel,st_game_fuel_tanks(g));
+    st_resource_track(8u,7u,209u,6u,g->hull,g->hull+q->hull,st_game_hull_max(g));
+    st_yard_highlight(q->fuel || q->hull?ST_RESTORE:0u);
+}
 static void dock_screen_begin(void){
     st_ui_colors_begin(1u);
     set_bkg_palette(6u,1u,dock_selected);
@@ -401,7 +409,8 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     st_ui_color_row(14u,ST_UI_INFO);
     if(serviced)st_ui_color_row(15u,ST_UI_GOOD);
     st_ui_color_row(16u,q.fuel||q.hull?ST_UI_INFO:ST_UI_CAUTION);
-    dock_status(g,7u);
+    gotoxy(0,7);putchar('F');gotoxy(7,7);putchar('H');
+    service_tracks(g,&q);
     st_draw_dock_view(g,5u);
     dock_focus(8u+choice,1u,15u);
 }
@@ -436,6 +445,7 @@ static uint8_t service_quotes(const STGame *g,uint8_t choice,uint8_t serviced){
     st_game_service_quote(g,choice+1u,&q);
     st_departure_service_guidance(g,choice+1u,&q,&guidance);
     service_note(g,guidance.hint);
+    service_tracks(g,&q);
     service_quote_row(rows,"Fuel +",q.fuel,q.fuel_cost);
     service_quote_row(rows+20u,"Hull +",q.hull,q.repair_cost);
     pos=st_text_u32(rows+40u,st_text_append(rows+40u,0u,"Total: "),q.fuel_cost+q.repair_cost);
@@ -465,19 +475,7 @@ void st_refresh_service(const STGame *g,uint8_t choice,uint8_t serviced,uint8_t 
     }
     set_bkg_tiles(0u,17u,9u,1u,action);
     service_focus(choice);
-    if(changed){
-        service_status(g);
-        /* Gauge bands temporarily replace shared semantic palettes 3..5.
-         * Restore their baseline colors before painting the new bands:
-         * the caution row must not inherit an unused previous yellow
-         * gauge after a repair/refuel crosses the threshold. This does
-         * not alter the resident dock palette (7) or focus palette (6). */
-        st_ui_colors_begin(1u);
-        /* The gauge glyphs and labels are already resident. */
-        dock_gauge(1u,7u,g->fuel,st_game_fuel_tanks(g));
-        dock_gauge(8u,7u,g->hull,st_game_hull_max(g));
-        VBK_REG=VBK_TILES;
-    }
+    if(changed)service_status(g);
 }
 void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BANKED {
     static const char *const names[]={"REFUEL","REPAIR HULL","FUEL + REPAIR"};
@@ -494,7 +492,7 @@ void st_draw_service(const STGame *g,uint8_t choice,uint8_t serviced) ST_GAME_BA
     st_ui_action_footer(service_quotes(g,choice,serviced)?ST_CTL_CONFIRM:ST_CTL_NONE,ST_CTL_BACK,0x80u);
     st_ui_color_row(4u,ST_UI_INFO);
     st_ui_color_row(14u,ST_UI_INFO);
-    dock_status(g,7u);
+    gotoxy(0,7);putchar('F');gotoxy(7,7);putchar('H');
     st_draw_dock_view(g,5u);
     service_focus(choice);
 }

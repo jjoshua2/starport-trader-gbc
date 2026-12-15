@@ -72,7 +72,7 @@ def run(rom,planner,out,kind):
                 capture("loan")
                 assert screen_lines(p)[10]=="Amount: 500"
                 press(p,"right")
-                assert screen_lines(p)[12]=="Step: 1000"
+                assert screen_lines(p)[9]=="Step: 1000"
                 press(p,"b")
                 assert complete_map(p)==maps[world.lower()+"-hall"]
                 press(p,"right")

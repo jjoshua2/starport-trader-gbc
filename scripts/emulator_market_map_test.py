@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import assert_speed
+from emulator_resource_track import check_track
 from emulator_defeat_test import boot, open_hub_option, press, screen_lines, HUB_FOOTERS
 from emulator_local_chart_latency import local_rows as read_local_rows, LOCAL_ROUTE_FOOTER
 
@@ -48,7 +49,7 @@ def check_market(emulator, out):
     # The hybrid quantity panel intentionally owns distinct palette slots:
     # bright command banner, portrait/rule, quantity and total cards.
     assert attrs[1]==bytes([1])*20 and attrs[3]==bytes([5])*20
-    assert attrs[2]==attrs[13]==attrs[16]==bytes([2])*20
+    assert attrs[2]==attrs[13]==bytes([2])*20 and attrs[16]==bytes(20)
     assert all(attrs[y][:4]==bytes([3])*4 and attrs[y][4]==2
                and attrs[y][5:]==bytes(15) for y in range(5,9))
     assert all(emulator.memory[0,0x9800+32*y+4]==209 for y in range(5,9))
@@ -58,6 +59,7 @@ def check_market(emulator, out):
     assert attrs[17]==bytes([4])*20
     emulator.screen.image.save(out / "market-dark-buy-quantity.png")
     quantity = screen_lines(emulator)
+    assert quantity[16]=="Hold 0>1/15", quantity
     quote = re.match(r"Price: (\d+)", quantity[5])
     assert quote is not None and int(quote[1]) == price, quantity
     press(emulator, "a", settle=520)
@@ -422,7 +424,8 @@ def check_voyage_fees(build_rom,planner,directory):
         assert rows[11]=="Cash charge: 56" and rows[9]=="Wormhole: 50 cr",rows
         assert rows[13]=="Interest: 10" and rows[14]=="Debt added: 4",rows
         assert map_attributes(emulator)[13]==map_attributes(emulator)[14]==bytes([4])*20
-        assert region(emulator,15,8,5,1)==[[212]*5]
+        assert rows[8]=="Fuel: 0/14",rows
+        check_track(emulator,15,8,212,6,0,0,14)
         assert rows[17]=="A: Warp B: Back"
         emulator.screen.image.save("build/smoke/navigator-wormhole-fees.png")
         press(emulator,"select")

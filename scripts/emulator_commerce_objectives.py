@@ -197,8 +197,8 @@ def bank_refusals(args):
                 assert t.rows()[3] == "REPAY DEBT" and t.rows()[10] == "Amount: 500"
                 t.capture("repay-editor")
                 t.tap("select"); assert t.rows()[10] == "Amount: 0"
-                t.tap("right"); assert t.rows()[12] == "Step: 1000"
-                t.tap("left"); assert t.rows()[12] == "Step: 100"
+                t.tap("right"); assert t.rows()[9] == "Step: 1000"
+                t.tap("left"); assert t.rows()[9] == "Step: 100"
                 t.capture("zero-and-step")
                 t.tap("a"); assert t.value("page") == BANK_PAGE
                 t.tap("down"); t.tap("b"); assert t.value("page") == BANK_PAGE

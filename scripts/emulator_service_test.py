@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real controller, read-only quote, affordable combined service and save semantics."""
 from pathlib import Path
+from emulator_resource_track import check_track
 from tempfile import TemporaryDirectory
 import shutil, subprocess, sys
 from emulator_clock_policy import assert_speed, speed_matches
@@ -158,9 +159,13 @@ def check(rom,planner):
             assert p.memory[1,0x9800+10*32]==6
             p.tick(1,render=True)
             p.screen.image.save("build/smoke/dock-service.png")
+            check_track(p,1,7,204,6,9,14,14)
+            check_track(p,8,7,209,6,80,95,100)
             assert rows[12:15]==["Fuel +5: 10 cr","Hull +15: 15 cr","Total: 25 cr"],rows
             assert rows[15]=="Fuel, then repairs",rows
             press(p,"up")
+            check_track(p,1,7,204,6,9,9,14)
+            check_track(p,8,7,209,6,80,100,100)
             assert screen_lines(p)[12:15]==["Fuel +0: 0 cr","Hull +20: 20 cr","Total: 20 cr"]
             press(p,"up")
             assert screen_lines(p)[12:15]==["Fuel +5: 10 cr","Hull +0: 0 cr","Total: 10 cr"]
@@ -171,6 +176,8 @@ def check(rom,planner):
             p.tick(60,render=False)
             rows=screen_lines(p)
             assert rows[4:7]==["Credits: 0","Fuel: 14/14","Hull: 95/100"],rows
+            check_track(p,1,7,204,6,14,14,14)
+            check_track(p,8,7,209,6,95,95,100)
             assert rows[15]=="Partial service" and rows[17]=="B: Back" and rows[16]=="Cannot afford repair",rows
             assert rows[11]=="Bank: Borrow",rows
             assert raw(p)==before,"Service committed before idle port checkpoint"

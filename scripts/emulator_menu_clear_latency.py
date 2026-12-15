@@ -61,8 +61,12 @@ def check_page(p,label):
     else:raise AssertionError(label)
 
 def transition(p,key,label,expected=None):
+    # The full redraw reference can take more than eight frames to enter
+    # Service. Sample its resting pixels after the 32-frame quote pulse.
+    # Time to first complete matching frame still starts at key-down.
+    settle=64 if label=="service" else 40
     if expected is None:
-        press(p,key,settle=40)
+        press(p,key,settle=settle)
         check_page(p,label)
         return capture(p)
     p.button_press(key)
@@ -75,7 +79,7 @@ def transition(p,key,label,expected=None):
                 break
         else:raise AssertionError((label,key,screen_lines(p),"no exact frame"))
     finally:p.button_release(key)
-    p.tick(40)
+    p.tick(settle)
     check_page(p,label)
     assert capture(p)==expected,(label,"display changed after reaching expected state")
     return frame

@@ -6,6 +6,24 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Bank forecasts (#573)
+
+- [ ] Borrow, partially repay and clear a loan. Match each pair of
+  forecast figures to the resulting ledger. Try zero, maximum, a change
+  of step and Cancel. Check that idle light stays on the gold and that
+  Reduced Motion leaves the vault still.
+
+## Cargo, fuel and repair forecasts (#569–571)
+
+- [ ] Hold Up, switch Max/1 and cancel a purchase and orbital sale. Check
+  hold capacity, profit and cap warnings. Confirm a landed sale and look
+  for one light beside the credits without obscuring digits.
+- [ ] Review a flight and return via Average Prices. Compare the forecast
+  with fuel on departure. Try a blocked trip, wormhole and singularity.
+- [ ] With limited cash compare fuel, repair and both. Confirm once, then
+  check the balance and settled bars. Repeat with Reduced Motion and
+  confirm the same amounts and directions remain visible without a pulse.
+
 ## Animation timing (#572, #576)
 
 - [ ] On Chromatic, move a few points between skills, hold through the
