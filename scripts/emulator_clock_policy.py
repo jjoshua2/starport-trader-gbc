@@ -12,7 +12,7 @@ def assert_speed(p):
     assert speed_matches(p), (
         "unexpected KEY1 clock mode", hex(p.memory[0xff4d]), EXPECT_FAST)
 
-# Only the dedicated service comparison installs this monitor. The
+# The service comparison and early Navigator probes use this guard. The
 # emulator may stop a frame inside an interrupt-masked WRAM ferry.
 # A sampled spare bank is legal *inside* that worker, never at its
 # entry/exit or the next main-loop input/audio boundary.

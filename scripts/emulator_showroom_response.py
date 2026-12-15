@@ -19,7 +19,8 @@ from profile_startup import symbols
 
 FIXTURES = ("--ship-quote-clean", "--equipment-overview")
 HULLS = 10
-SETTLE = 116  # Observe the resting state after the two pulses and the hangar glint.
+SETTLE = 116  # Resting showroom after both pulses and the hangar glint.
+YARD_SETTLE = 40  # The parent menu has its own idle lights, no meters.
 
 
 def display(p):
@@ -260,7 +261,7 @@ def check(rom, planner, fixture, reduced, output):
 
         # B starts during a hull redraw while that direction stays held.
         # Returning to the yard disarms it; no navigation may leak through.
-        slow(p, "b")
+        press(p, "b", settle=YARD_SETTLE)
         for phase in range(6):
             for key in ("down", "up"):
                 yard = enter_showroom(p)
@@ -270,10 +271,10 @@ def check(rom, planner, fixture, reduced, output):
                 p.button_press("b")
                 p.tick(4 * scale)
                 p.button_release("b")
-                p.tick(SETTLE)
+                p.tick(YARD_SETTLE)
                 assert value(p, names, "page") == yard_page, ("Back lost", phase, key)
                 p.button_release(key)
-                p.tick(SETTLE)
+                p.tick(YARD_SETTLE)
                 assert display(p) == yard, ("held navigation escaped showroom", phase, key)
                 assert cartridge(p) == saved
         assert_speed(p)
