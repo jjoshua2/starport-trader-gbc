@@ -207,6 +207,7 @@ void st_draw_mercenary_roster(const STGame *g,uint8_t selected,uint8_t confirm,u
         fill_bkg_rect(0u,15u,20u,1u,76u);
     }
     st_personnel_draw_portrait(id);
+    if(!confirm)st_crew_idle(id);
     if(!confirm)line(16u,"Up/Dn: Select");
     st_ui_color_row(16u,ST_UI_INFO);
     if(confirm){

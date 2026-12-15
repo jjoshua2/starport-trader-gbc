@@ -96,7 +96,7 @@ void st_draw_replacement(uint8_t slot) ST_GAME_BANKED {
 static const palette_color_t accent_ink[4]={
     RGB(2,4,10),RGB(1,4,9),RGB(12,23,29),RGB(31,30,23)
 };
-static const uint8_t accents[9][16]={
+static const uint8_t accents[][16]={
     {0,0,0,0,0,0,0,0x10,0,0,0,0,0,0,0,0},
     {0,0,0,0,0,0x10,0x10,0x38,0,0x10,0,0,0,0,0,0},
     {0,0x10,0,0x10,0x10,0x10,0x38,0xfe,0x10,0x10,0,0x10,0,0x10,0,0},
@@ -108,7 +108,14 @@ static const uint8_t accents[9][16]={
     {0,0,0,0,0,0,0xc0,0xe0,0,0xfe,0xf8,0,0,0,0,0},
     /* A short amber arc and two falling sparks. */
     {0,0,0x10,0x10,0x54,0x10,0x38,0x7c,0x10,0x38,0x28,0,0,0,0,0},
-    {0,0,0x10,0,0,0,0,0,0x04,0,0,0,0x20,0x20,0,0}
+    {0,0,0x10,0,0,0,0,0,0x04,0,0,0,0x20,0x20,0,0},
+    /* Lower the lid one pixel. Lit cheek on the left, shadow on the right. */
+    {0xe0,0xe0,0xe0,0},
+    {0,0xe0,0xe0,0},
+    {0,0xc0,0xc0,0},
+    /* Badge / running lamp. */
+    {0,0x60,0,0x60},
+    {0x60,0x60,0x60,0x60}
 };
 static void glint(uint8_t id,uint8_t x,uint8_t y,uint8_t tile){
     set_sprite_tile(id,tile);
@@ -138,20 +145,55 @@ static void quest_light(uint8_t event,uint8_t step,uint8_t tile){
     }else if(event==ST_EVENT_TRIBBLE_SELL)y-=tile;
     glint(0u,x,y,tile);
 }
+/* The goggle and monocle variants use the same badge as helmeted crew.
+ * These coordinates follow the six portrait silhouettes and identity art. */
+static void crew_detail(uint8_t id,uint8_t tick){
+    uint8_t type=(id-1u)%6u;
+    if((type==1u && id!=8u && id!=26u) || (type==3u && id!=22u)){
+        if(tick>=8u){HIDE_SPRITES;return;}
+        if(type==1u){glint(0u,15u,56u,9u);glint(1u,23u,56u,10u);}
+        else{glint(0u,17u,57u,9u);glint(1u,23u,57u,11u);}
+    }else{
+        /* A soft indicator traverses the uniform, clear of facial features. */
+        if(tick>=32u){HIDE_SPRITES;return;}
+        glint(0u,26u+(tick>>3u),72u,tick<8u || tick>=24u?12u:13u);
+    }
+    SHOW_SPRITES;
+}
+
+/* One running light on each hull, beside its engine or canopy. */
+static void showroom_detail(uint8_t hull,uint8_t tick){
+    static const uint8_t lamps[][2]={
+        {38,47},{40,48},{48,48},{40,48},{29,48},
+        {27,48},{37,48},{55,48},{28,48},{31,48}
+    };
+    if(tick<32u){
+        uint8_t offset=tick*2u;
+        glint(0u,76u-offset,17u,3u);
+        glint(1u,76u+offset,17u,3u);
+    }else{
+        hide_sprite(1u);
+        if(hull>=sizeof(lamps)/sizeof(lamps[0]))return;
+        glint(0u,lamps[hull][0],lamps[hull][1],tick<38u || tick>=50u?12u:13u);
+    }
+    SHOW_SPRITES;
+}
 void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
     uint8_t i;
-    if(phase==80u || frame==4u){
+    if(phase==80u || (frame==4u && (scene==ST_DETAIL_PILOT || scene==ST_DETAIL_SKY))){
         for(i=0u;i!=40u;i++)hide_sprite(i);
         SPRITES_8x8;
         VBK_REG=VBK_ATTRIBUTES;
         set_sprite_data(0u,sizeof(accents)/16u,accents[0]);
         VBK_REG=VBK_TILES;
-        set_sprite_palette(7u,1u,accent_ink);
+        if(scene!=ST_DETAIL_CREW)set_sprite_palette(7u,1u,accent_ink);
     }
+    if(scene==ST_DETAIL_CREW){crew_detail(frame,phase-80u);return;}
+    if(scene==ST_DETAIL_SHOWROOM){showroom_detail(frame,phase-80u);return;}
     if(scene==ST_DETAIL_TRAFFIC || scene==ST_DETAIL_COURIER){
         /* Enter at the left edge and sail fully off the right. */
         uint8_t y=scene==ST_DETAIL_COURIER?18u:32u;
-        i=(phase-80u)*3u;
+        i=(phase-80u)*2u;
         glint(0u,i-16u,y-(i>>5u),5u);
         glint(1u,i-8u,y-(i>>5u),6u);
         SHOW_SPRITES;
@@ -188,12 +230,6 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
             glint(0u,17u,18u,i);
             glint(1u,132u,36u-(phase-80u)/2u,3u);
         }
-        break;
-    case ST_DETAIL_SHOWROOM:
-        /* A pair of running lights along the top rail of the drydock. */
-        i=frame<16u?(frame-3u)*5u:(100u-phase)*3u;
-        glint(0u,76u-i,17u,3u);
-        glint(1u,76u+i,17u,3u);
         break;
     case ST_DETAIL_BAY:
         if(frame&128u)glint(0u,109u,31u,i);

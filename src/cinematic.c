@@ -6,6 +6,7 @@
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "cinematic.h"
+#include "dock_hull.h"
 #include "yard_preview.h"
 #include "cinematic_tiles.h"
 #include "arrival_vista.h"
@@ -54,7 +55,7 @@ static uint8_t frame;
 static uint8_t mural_rows;
 static uint8_t contact_action;
 static uint8_t reduced_motion;
-static uint8_t yard_mask,yard_frame;
+static uint8_t yard_mask,yard_frame,portrait;
 static uint8_t impact_flags;
 static uint8_t contact_wreck,contact_wide,coast,drive;
 
@@ -155,7 +156,7 @@ static void draw_contact(void){
 
 void st_cinematic_clear(void) __banked {
     static const uint8_t blank[16]={0u};
-    yard_mask=0u;
+    yard_mask=portrait=0u;
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
     if(scene>=ST_DETAIL_PILOT){hide_sprite(0u);hide_sprite(1u);}
@@ -304,99 +305,61 @@ void st_cinematic_detail(uint8_t type) __banked {
     scene=type;
     frame=0u;
 }
-/* Local traffic shares the courier's two OBJ slots, palette and bank.
- * The first flyby prepares the plane. Only the local patterns change.
- * Coordinates are screen pixels, keeping y=48..55 free for notices. */
-static const uint8_t port_tiles[][16]={
-    /* Gulls */
-    {0x81,0x81,0x42,0x42,0x24,0x24,0x18,0x18,0,0,0,0,0,0,0,0},
-    {0,0,0xe7,0xe7,0x18,0x18,0,0,0,0,0,0,0,0,0,0},
-    {0,0,0,0,0x18,0x18,0x24,0x24,0x42,0x42,0,0,0,0,0,0},
-    /* Grain trailer and tractor */
-    {0,0,0x36,0x36,0x5d,0x7f,0x80,0x7f,0x40,0x7f,0x7f,0,0x22,0x11,0x33,0},
-    {0x38,0x38,0x2a,0x10,0x2a,0x10,0x7e,0x3f,0xd8,0x27,0xbf,0x40,0xe5,0x02,0x07,0},
-    /* Pennants */
-    {0xf8,0x7c,0xcf,0x7f,0xc2,0x7e,0xf8,0x7c,0x80,0,0x80,0,0x80,0,0x80,0},
-    {0xe1,0x73,0xdf,0x7f,0xc0,0x7e,0xe4,0x7c,0x80,0,0x80,0,0x80,0,0x80,0},
-    {0xc2,0x46,0xff,0x7f,0xc7,0x7f,0xcc,0x7c,0x80,0,0x80,0,0x80,0,0x80,0},
-    /* Steam */
-    {0,0,0,0,0,0,0x10,0x10,0x30,0x38,0,0x10,0,0,0,0},
-    {0,0,0x18,0x18,0x34,0x3c,0x60,0x7e,0,0x3c,0,0x18,0,0,0,0},
-    {0,0x18,0,0x64,0x08,0x4a,0,0x0c,0,0x64,0,0x38,0,0,0,0},
-    {0,0x20,0,0x04,0,0x80,0,0x01,0,0x20,0,0x04,0,0,0,0},
-    /* Winch cable and cargo */
-    {0x10,0,0x10,0,0x10,0,0x10,0,0x10,0,0x10,0,0x10,0,0x10,0},
-    {0x10,0,0x38,0x10,0x44,0,0xff,0x7e,0xd1,0x6e,0xc9,0x76,0xc5,0x7a,0xff,0},
-    /* Light on the glass */
-    {0,0x02,0x02,0x02,0x02,0x06,0x04,0x06,0x04,0x0e,0x08,0x0c,0x08,0x1c,0x10,0x18},
-    {0,0x10,0x20,0x30,0x20,0x20,0x40,0x60,0,0x40,0,0x80,0,0,0,0},
-    /* Express */
-    {0,0,0x0f,0x0f,0x10,0x1f,0x26,0x39,0x7f,0x60,0xe0,0xff,0xff,0,0,0x30},
-    {0,0,0xfe,0xfe,0x01,0xff,0x6d,0x92,0xff,0,0x01,0xff,0xff,0,0,0x06},
-    /* Orbital pods */
-    {0,0,0x38,0,0x7c,0x38,0xc6,0x7c,0x7c,0,0x20,0x30,0,0,0,0},
-    {0,0,0,0,0x38,0,0x6c,0x38,0x38,0,0,0x10,0,0,0,0},
-};
-static void port_sprite(uint8_t id,uint8_t x,uint8_t y,uint8_t tile){
-    set_sprite_tile(id,tile);
-    move_sprite(id,x+8u,y+16u);
-}
-static void port_activity(uint8_t step){
-    static const uint8_t flap[]={0,1,2,1};
-    static const uint8_t ripple[]={5,6,7,6};
-    static const uint8_t arc[]={0,2,3,4,5,6,7,7,7,7,6,5,4,3,2,0};
-    uint8_t x,y,i;
-    if(!step){
-        VBK_REG=VBK_ATTRIBUTES;
-        set_sprite_data(0u,sizeof(port_tiles)/16u,port_tiles[0]);
-        VBK_REG=VBK_TILES;
+/* Overlay just the changed half-cell. The HUD underneath is already in
+ * its final state, including when motion is off or input repeats. */
+void st_setup_delta(uint8_t remaining,uint8_t previous) __banked {
+    static const uint8_t marks[][16]={
+        {0xe0,0xe0,0xe0,0xe0,0xe0,0xe0,0xe0,0xe0,0xe0,0xe0},
+        {0xe0,0xe0,0x40,0x40,0xa0,0xa0,0x40,0x40,0xe0,0xe0},
+        {0,0,0x20,0x20,0x70,0x70,0xf8,0xf8,0x20,0x20,0x20,0x20},
+        {0,0,0x20,0x20,0x20,0x20,0xf8,0xf8,0x70,0x70,0x20,0x20}
+    };
+    static const palette_color_t plus[]={0,0,0,RGB(14,31,17)};
+    static const palette_color_t minus[]={0,0,0,RGB(31,21,5)};
+    uint8_t row=st_main_setup_selection,i,gain=remaining<previous;
+    uint8_t segment;
+    if(reduced_motion)return;
+    if(scene==ST_DETAIL_POINT || (scene==ST_DETAIL_PILOT && remaining!=previous)){
+        HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        scene=CINE_NONE;
+#else
+        scene=ST_DETAIL_PILOT;frame=16u;
+#endif
     }
-    switch(st_main_game.galaxy.systems[st_main_game.current].market.tech){
-    case 0u: /* Two birds beating their wings out of step. */
-        x=step*3u;
-        y=39u-arc[step>>2u];
-        port_sprite(0u,x-8u,y,flap[(step>>2u)&3u]);
-        port_sprite(1u,x-16u,y+3u,flap[((step>>2u)+1u)&3u]);
-        break;
-    case 1u: /* Freight on the field road behind the berth. */
-        x=step*3u;
-        port_sprite(0u,x-16u,80u,3u);
-        port_sprite(1u,x-8u,80u,4u);
-        break;
-    case 2u:
-        port_sprite(0u,109u,56u,ripple[(step>>3u)&3u]);
-        port_sprite(1u,147u,56u,ripple[((step>>3u)+1u)&3u]);
-        break;
-    case 3u: /* Two staggered puffs from the pipe manifold. */
-        for(i=0u;i<2u;i++){
-            uint8_t age=step-i*16u;
-            if(age<48u)port_sprite(i,120u+(age>>3u),81u-(age>>1u),8u+age/12u);
-            else hide_sprite(i);
-        }
-        break;
-    case 4u: /* Lower a crate from the boom, then rewind. */
-        y=73u+arc[step>>2u];
-        port_sprite(0u,48u,y-8u,12u);
-        port_sprite(1u,48u,y,13u);
-        break;
-    case 5u: /* A narrow reflection travels across the glazed concourse. */
-        x=120u+(step>>1u);
-        port_sprite(0u,x,70u,14u);
-        port_sprite(1u,x,78u,15u);
-        break;
-    case 6u:
-        x=170u-step*3u;
-        port_sprite(0u,x,28u,16u);
-        port_sprite(1u,x+8u,28u,17u);
-        break;
-    case 7u: /* Two transfers leave the orbital hub along its spokes. */
-        x=step>>1u;
-        y=37u-(step>>3u);
-        port_sprite(0u,62u-x,y,18u);
-        port_sprite(1u,62u+x,y,19u);
-        break;
-    }
+    if(row>=4u || remaining==previous)return;
+    segment=st_main_setup_skills[row]-gain;
+    for(i=0u;i<40u;i++)hide_sprite(i);
+    SPRITES_8x8;
+    VBK_REG=VBK_ATTRIBUTES;
+    set_sprite_data(0u,4u,marks[0]);
+    VBK_REG=VBK_TILES;
+    set_sprite_palette(7u,1u,gain?plus:minus);
+    set_sprite_prop(0u,S_BANK|7u);set_sprite_prop(1u,S_BANK|7u);
+    set_sprite_tile(0u,gain?0u:1u);
+    set_sprite_tile(1u,gain?3u:2u); /* Unspent points move oppositely. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+    move_sprite(0u,120u+segment*4u,74u+row*8u);
+    move_sprite(1u,st_main_setup_budget-remaining<10u?137u:145u,64u);
+#else
+    move_sprite(0u,112u+segment*4u,82u+row*8u);
+    /* Spend _ more points can fill the line at two digits. Put the
+     * arrow in the space after Spend, with dark ink on the paper. */
+    if(remaining){
+        set_sprite_palette_entry(6u,3u,RGB(13,7,1));
+        set_sprite_prop(1u,S_BANK|6u);
+        move_sprite(1u,49u,120u);
+    }else move_sprite(1u,161u,120u);
+#endif
+    scene=ST_DETAIL_POINT;frame=0u;
     SHOW_SPRITES;
+}
+
+void st_crew_idle(uint8_t id) __banked {
+    if(reduced_motion || !id || id>30u)return;
+    portrait=id;
+    /* A recruit's comparison completes before the portrait can move. */
+    if(scene!=ST_DETAIL_HIRE){scene=ST_DETAIL_CREW;frame=0u;}
 }
 
 static void detail_tick(void){
@@ -405,19 +368,35 @@ static void detail_tick(void){
 #ifdef ST_ACHIEVEMENT_REVIEW
     if(scene==ST_DETAIL_COURIER){
         /* Cross the illustration after the choice has settled. */
-        if(frame>=48u && frame<112u)st_draw_menu_detail(scene,frame,frame+32u);
-        else if(frame==112u){HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);}
+        if(frame>=48u && frame<136u)st_draw_menu_detail(scene,frame,frame+32u);
+        else if(frame==136u){HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);}
         return;
     }
 #endif
     if(scene==ST_DETAIL_TRAFFIC || scene==ST_DETAIL_PORT){
-        /* Preserve the first quiet 2.5 seconds and the flyby cadence.
-         * After one pass, use the gap between couriers for local life. */
-        if(frame>=152u && frame<216u)st_draw_menu_detail(ST_DETAIL_TRAFFIC,frame,frame-72u);
-        else if(frame==216u || frame==132u){
+        /* Alternate a courier and a local pass, one per 240-frame cycle.
+         * Finish before the natural wrap. Leave the sky quiet between. */
+        if(frame==216u){
             HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);
-            if(frame==216u)scene=ST_DETAIL_PORT;
-        }else if(scene==ST_DETAIL_PORT && frame>=68u && frame<132u)port_activity(frame-68u);
+        }else if(frame==217u){
+            scene=scene==ST_DETAIL_TRAFFIC?ST_DETAIL_PORT:ST_DETAIL_TRAFFIC;
+        }else if(frame<216u){
+            if(scene==ST_DETAIL_TRAFFIC && frame>=128u)st_draw_menu_detail(scene,frame,frame-48u);
+            else if(scene==ST_DETAIL_PORT && frame>=88u)
+                st_dock_activity(st_main_game.galaxy.systems[st_main_game.current].market.tech,frame-88u);
+        }
+        return;
+    }
+    if(scene==ST_DETAIL_SHOWROOM || scene==ST_DETAIL_CREW){
+        /* Wait for the two comparison pulses to finish before idle art.
+         * Details and transaction confirmations stay still. */
+        if(frame==236u){
+            HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);
+        }else if(frame>=180u && frame<236u){
+            if(scene==ST_DETAIL_CREW)st_draw_menu_detail(scene,portrait,frame-100u);
+            else if(st_main_page==PAGE_SHIP_LIST && !st_main_ship_details)
+                st_draw_menu_detail(scene,st_main_chosen_ship,frame-100u);
+        }
         return;
     }
     phase=frame&127u;
@@ -428,14 +407,13 @@ static void detail_tick(void){
     }
     /* Open the showroom lights, glint on the visor or registry skyline.
      * All other details wait for idle time. */
-    if(frame>=4u && frame<16u && (scene==ST_DETAIL_PILOT || scene==ST_DETAIL_SKY ||
-                                  scene==ST_DETAIL_SHOWROOM))phase=frame+80u;
+    if(frame>=4u && frame<16u && (scene==ST_DETAIL_PILOT || scene==ST_DETAIL_SKY))phase=frame+80u;
     if(scene==ST_DETAIL_HARBOR || scene==ST_DETAIL_DEBRIS){
         if(frame>=36u && frame<56u)phase=frame+44u;
         else if(frame==56u){HIDE_SPRITES;return;}
     }
     if(phase<80u || phase>=100u)return;
-    if(scene==ST_DETAIL_SHOWROOM || !(frame&3u))st_draw_menu_detail(scene,frame,phase);
+    if(!(frame&3u))st_draw_menu_detail(scene,frame,phase);
 }
 
 /* Ink 2 belongs only to changed segments. The same palette also
@@ -476,6 +454,17 @@ void st_cinematic_tick(uint8_t keys) __banked {
         }
         return;
     }
+    if(scene==ST_DETAIL_POINT){
+        if(++frame==20u){
+            HIDE_SPRITES;hide_sprite(0u);hide_sprite(1u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+            scene=CINE_NONE;
+#else
+            scene=ST_DETAIL_PILOT;
+#endif
+        }
+        return;
+    }
     if(scene==ST_DETAIL_HIRE || scene==ST_DETAIL_DISMISS){
         /* Only changed points use palette 6 ink 3 on Personnel. */
         static const palette_color_t glow[8]={
@@ -490,11 +479,11 @@ void st_cinematic_tick(uint8_t keys) __banked {
             uint8_t step=((frame-1u)>>2u)&7u;
             set_bkg_palette_entry(6u,3u,scene==ST_DETAIL_HIRE?glow[step]:fade[step]);
         }
-        if(frame==64u)scene=CINE_NONE;
+        if(frame==64u)scene=portrait?ST_DETAIL_CREW:CINE_NONE;
         return;
     }
     if(scene>=ST_DETAIL_PILOT){
-        if(keys && frame>=16u){
+        if(keys && (frame>=16u || scene==ST_DETAIL_SHOWROOM)){
             if(scene==ST_DETAIL_PORT)scene=ST_DETAIL_TRAFFIC;
             HIDE_SPRITES;
             frame=16u;

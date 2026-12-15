@@ -38,7 +38,7 @@ def setup_screen(p):
     p.tick(1)
     return tilemap(p),attributes(p),p.screen.image.convert("RGB").tobytes()
 
-def measure_setup(p,key,expected):
+def measure_setup(p,key,expected,highlight=None):
     p.button_press(key)
     for frame in range(1,13):
         p.tick(1,render=False)
@@ -47,6 +47,11 @@ def measure_setup(p,key,expected):
         if tilemap(p)==expected[0] and attributes(p)==expected[1]:
             p.button_release(key)
             p.tick(4)
+            if highlight is not None:
+                # Keep the original display deadline. Compare every pixel
+                # during the single-segment cue, then after it clears.
+                assert setup_screen(p)==highlight,"unexpected allocation highlight"
+                p.tick(20)
             assert setup_screen(p)==expected,"setup partial redraw did not settle"
             return frame
     p.button_release(key)
@@ -77,7 +82,9 @@ def check_setup_art(p, out):
         assert attrs[row]==bytes([int(row==8)])*20
     p.screen.image.save(out/"commander-skill-gauges.png")
     initial=setup_screen(p)
-    press(p,"left")
+    press(p,"left",settle=7)
+    highlight=setup_screen(p)
+    p.tick(20)
     rows=screen_lines(p)
     assert rows[13]=="Spend 1 more point" and rows[8].split()[:2]==[">PILOT","4"]
     assert rows[15]=="Select: Name" and rows[17]=="B: Back",rows
@@ -89,7 +96,8 @@ def check_setup_art(p, out):
     assert setup_screen(p)==pending,"Unspent skill points allowed launch"
     press(p,"right")
     assert setup_screen(p)==initial
-    edit=measure_setup(p,"left",pending)
+    assert highlight[:2]==pending[:2] and highlight[2]!=pending[2]
+    edit=measure_setup(p,"left",pending,highlight)
     assert edit<=8,edit
     press(p,"right")
     assert setup_screen(p)==initial

@@ -66,7 +66,8 @@ def activity(rom,planner,path,tech,out,reduced=False):
         variants=set()
         active=False
         passes=0
-        for frame in range(540 if not reduced else 360):
+        spans=[]
+        for frame in range(850 if not reduced else 480):
             p.tick(1,render=True)
             image=p.screen.image.convert("RGB")
             diff=ImageChops.difference(still,image)
@@ -77,6 +78,9 @@ def activity(rom,planner,path,tech,out,reduced=False):
             if moving and not active:
                 passes+=1
                 start=frame
+            if active and not moving:
+                spans.append(frame-start)
+                if passes==2:local_end=frame
             active=moving
             if diff.getbbox():
                 for rect in protected:
@@ -85,15 +89,17 @@ def activity(rom,planner,path,tech,out,reduced=False):
                 assert not any(p.memory[0xfe00+i*4] for i in range(2,40))
                 if passes==2:
                     if diff.getbbox():variants.add(image.tobytes())
-                    if frame==start+30:image.save(out/f"tech-{tech}-active.png")
-                if passes==4 and frame==start+30:
+                    if frame==start+56:image.save(out/f"tech-{tech}-active.png")
+                if passes==4 and frame==start+56:
                     press(p,"down",settle=3)
                     assert "> NAVIGATOR" in screen_lines(p) and not p.memory[0xff40]&2
                     break
-            elif passes==2 and frame==start+70:
+            elif passes==2 and frame==local_end+4:
                 assert diff.getbbox() is None,tech
         if not reduced:
             assert passes==4 and len(variants)>=3,(tech,passes,len(variants))
+            expected=(88,88 if tech==6 else 128,88)
+            assert len(spans)==3 and all(abs(a-b)<=2 for a,b in zip(spans,expected)),(tech,spans)
         assert cartridge(p)==saved
         print(f"PASS: T{tech} idle, reduced={reduced}, {len(variants)} local frames",flush=True)
     finally:p.stop(save=False)
