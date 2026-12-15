@@ -2,6 +2,21 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Life at the spaceport (#575)
+
+After the first courier passes, the quiet interval between flights shows a
+different detail at each port. Look for gulls, a grain trailer, pennants,
+steam, a cargo lift, reflected light, an express train and orbital pods in
+order of technology level. Movement stops on input. Reduced Motion skips
+both passes, and hull damage at half strength or below keeps the existing
+fire indicators in sole control.
+
+The port emulator suite checks the displayed pixels against the sign
+locations, notice row, HUD and berth, then changes selection during the
+next pass. Use `scripts/emulator_frontier_port.py ROM PLANNER OUTPUT
+--activity-only` to run those checks with the integrated quest planner
+or the Classic reference planner.
+
 ## Crew dismissal (#568)
 
 Select an occupied berth to see individual skills. Press A to compare
