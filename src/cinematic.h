@@ -46,6 +46,8 @@ enum {
 void st_cinematic_detail(uint8_t type) __banked;
 /* Menu art lives in bank 18 so the compact title fits in bank 8. */
 void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked;
+/* Unrelated to the hangar sprite sequence, including on partial redraws. */
+void st_yard_highlight(uint8_t kind) __banked;
 void st_cinematic_tick(uint8_t keys) __banked;
 uint8_t st_cinematic_reduced_motion(void) __banked;
 void st_cinematic_toggle_motion(void) __banked;

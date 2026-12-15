@@ -2,6 +2,25 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Ship and equipment comparisons (#565, #566)
+
+Browsing a hull compares usable cargo, fuel capacity and maximum hull
+against the current ship. Select shows laser, shield, gadget and spare
+crew slots, local tech and fuel price. On rare transfers C and F track
+the selected cargo and fuel capacities unless the tribble warning needs
+that space. Gear quotes show the corresponding installed total or ship
+skill, with remaining credits on ordinary gadget offers. Blocked offers
+keep their reason. Sale and purchase still require separate confirmations.
+
+Short blue segments stay put. Taller solid green additions and hatched
+amber losses pulse twice, then settle. Reduced Motion shows the final
+picture immediately. Native emulator captures showed the Beetle changes
+from a Gnat by frame 7 and gadget changes by frame 3. The double-speed
+showroom passed 4/4 and 6/6 frame inputs across all ten hulls and both
+panels with motion on and off. Manage entry and return each took six
+frames in the seven-press upgrade. Host tests compare projected gear, cargo,
+fuel and skills with real transactions. Physical viewing remains open.
+
 ## Hiring at a glance (#563)
 
 Personnel pairs the selected portrait with the roster and a credit icon.

@@ -47,13 +47,20 @@ static uint8_t gear_tech(uint8_t category,uint8_t item){
     return 255;
 }
 uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
+    return st_loadout_bays(g,g->ship_type,g->gadget);
+}
+uint8_t st_loadout_bays(const STGame *g,uint8_t hull,const int8_t *gadgets) ST_GAME_BANKED {
     uint8_t i;
-    uint8_t bays=st_shiptypes[g->ship_type].cargo_bays;
-    for(i=0;i<ST_SLOTS;i++)
-        if(g->gadget[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
+    uint8_t bays=st_shiptypes[hull].cargo_bays;
 #ifdef ST_ACHIEVEMENT_REVIEW
-        else if(g->gadget[i]==ST_GADGET_SMUGGLER)bays+=ST_HIDDEN_BAYS;
-    if(st_game_has_gadget(g,F_CRADLE))bays-=2u;
+    uint8_t cradle=0u;
+#endif
+    for(i=0;i<ST_SLOTS;i++)
+        if(gadgets[i]==ST_GADGET_EXTRA_BAYS)bays+=5u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        else if(gadgets[i]==ST_GADGET_SMUGGLER)bays+=ST_HIDDEN_BAYS;
+        else if(gadgets[i]==F_CRADLE)cradle=2u;
+    bays-=cradle;
     if(g->frontier.passengers)bays=bays>=g->frontier.passengers?(uint8_t)(bays-g->frontier.passengers):0u;
 #endif
     if(g->campaign.medicine==1u)
@@ -62,14 +69,20 @@ uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED {
     return bays>=i ? (uint8_t)(bays-i) : 0u;
 }
 uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED {
+    return st_loadout_has(g->gadget,item);
+}
+uint8_t st_loadout_has(const int8_t *gadgets,uint8_t item) ST_GAME_BANKED {
     uint8_t i;
     if(item>=ST_GADGETS)return 0u;
     for(i=0;i<ST_SLOTS;i++)
-        if(g->gadget[i]==(int8_t)item)return 1u;
+        if(gadgets[i]==(int8_t)item)return 1u;
     return 0u;
 }
 uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED {
-    return st_game_has_gadget(g,ST_GADGET_FUEL_COMPACTOR) ? 18u : st_shiptypes[g->ship_type].fuel_tanks;
+    return st_loadout_fuel(g->ship_type,g->gadget);
+}
+uint8_t st_loadout_fuel(uint8_t hull,const int8_t *gadgets) ST_GAME_BANKED {
+    return st_loadout_has(gadgets,ST_GADGET_FUEL_COMPACTOR)?18u:st_shiptypes[hull].fuel_tanks;
 }
 uint8_t st_game_fuel_cost(const STGame *g) ST_GAME_BANKED {
     return ST_SERVICE_PRICE(st_shiptypes[g->ship_type].fuel_cost);
@@ -156,6 +169,16 @@ static void plan_gear_transfer(const STGame *g,uint8_t next,uint8_t keep,STGearT
             ++slot;
         }
     }
+}
+
+void st_ship_planned_gadgets(const STGame *g,uint8_t next,uint8_t keep,int8_t *out) ST_GAME_BANKED {
+    STGearTransfer plan;
+    if(next==g->ship_type || next>=ST_BUYABLE_SHIPS){
+        memcpy(out,g->gadget,ST_SLOTS);
+        return;
+    }
+    plan_gear_transfer(g,next,keep & (1u<<ST_EQUIP_GADGET),&plan);
+    memcpy(out,plan.gear[ST_EQUIP_GADGET],ST_SLOTS);
 }
 
 uint8_t st_game_ship_transfer_count(const STGame *g,uint8_t ship_type,uint8_t category) ST_GAME_BANKED {

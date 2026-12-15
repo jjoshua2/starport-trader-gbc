@@ -79,10 +79,10 @@ class Equipment:
                 "sell_category": self.value("sell_category"), "sell_slot": self.value("gear_slot"),
                 "credits": self.state(self.live())["credits"]})
 
-    def tap(self, key, settle=40):
+    def tap(self, key, settle=96):
         press(self.p, key, settle=settle); assert_speed(self.p); self.note(key)
 
-    def hold(self, *keys, frames=100, settle=40):
+    def hold(self, *keys, frames=100, settle=96):
         for key in keys: self.p.button_press(key)
         try:
             self.p.tick(frames)
@@ -97,7 +97,7 @@ class Equipment:
         seen = [self.display()]
         self.p.button_press(key)
         try:
-            for frame in range(1, 81):
+            for frame in range(1, 97):
                 self.p.tick(1, render=True)
                 if frame == 2: self.p.button_release(key)
                 seen.append(self.display())
@@ -105,8 +105,22 @@ class Equipment:
             self.p.button_release(key)
         final = seen[-1]
         assert final != seen[0], (label, "no transition")
-        elapsed = max(i + 1 for i, value in enumerate(seen) if value != final)
-        assert elapsed < 80, (label, "screen did not settle")
+        # Time to the complete final picture, including the initial bright
+        # segments. Later frames may pulse only inside those six tiles.
+        elapsed = seen.index(final)
+        changed = False
+        for maps, image in seen[elapsed:]:
+            assert maps == final[0], label
+            if image == final[1]:
+                continue
+            changed = True
+            for offset, (a, b) in enumerate(zip(image, final[1])):
+                if a != b:
+                    y, x = divmod(offset // 3, 160)
+                    assert 48 <= x < 96 and 120 <= y < 128, (label, x, y)
+        if not self.baseline:
+            assert changed, (label, "missing equipment animation")
+        assert elapsed < 96, (label, "screen did not settle")
         if not self.baseline and EXPECT_FAST:
             assert elapsed <= 12, (label, "Manage interaction exceeded 12 frames", elapsed)
         self.record["metrics"][label] = elapsed
@@ -279,6 +293,8 @@ def upgrade(test):
     test.enter_sale(measure=True)
     test.tap("down"); test.sell(1, fresh=True)
     test.tap("a"); test.sell(1, confirm=True); test.unchanged(); test.capture("sale-quote")
+    if not test.baseline:
+        assert screen_lines(test.p)[15] == "Repair 8>5", screen_lines(test.p)
     test.transaction("sell")
     assert test.state()["credits"] == 372125
     assert test.state()["equipment"][2]["slots"] == [0, 5, -1]
@@ -286,6 +302,9 @@ def upgrade(test):
     test.return_buy(measure=True)
     test.capture("desired-purchase-return")
     test.tap("a"); test.buy(confirm=True); test.unchanged(); test.capture("purchase-quote")
+    if not test.baseline:
+        rows = screen_lines(test.p)
+        assert rows[15] == "Pilot 5>8" and rows[12] == "After: 357875", rows
     test.transaction("buy")
     trace, test.trace = test.trace, None
     assert [step["key"] for step in trace] == (["b", "down", "a", "left", "down", "a", "a", "b", "up", "a", "a", "a"] if test.baseline else
@@ -318,6 +337,7 @@ def controls(test):
     test.capture("sale-cancelled")
     test.tap("a"); test.sell(1, confirm=True); test.transaction("sell", held=True)
     test.sell(1); assert screen_lines(test.p)[4] == "Fuel compactor"
+    assert screen_lines(test.p)[15] == "Fuel 18>15"
     test.return_buy(); test.capture("fresh-purchase-after-sale")
     test.hold("a"); test.buy(confirm=True); test.unchanged()
     test.capture("held-a-purchase-quote")

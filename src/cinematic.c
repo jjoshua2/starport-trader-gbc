@@ -6,6 +6,7 @@
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "cinematic.h"
+#include "yard_preview.h"
 #include "cinematic_tiles.h"
 #include "arrival_vista.h"
 #include "battle_tiles.h"
@@ -53,6 +54,7 @@ static uint8_t frame;
 static uint8_t mural_rows;
 static uint8_t contact_action;
 static uint8_t reduced_motion;
+static uint8_t yard_mask,yard_frame;
 static uint8_t impact_flags;
 static uint8_t contact_wreck,contact_wide,coast,drive;
 
@@ -153,6 +155,7 @@ static void draw_contact(void){
 
 void st_cinematic_clear(void) __banked {
     static const uint8_t blank[16]={0u};
+    yard_mask=0u;
     if (scene == CINE_NONE) return;
     HIDE_SPRITES;
     if(scene>=ST_DETAIL_PILOT){hide_sprite(0u);hide_sprite(1u);}
@@ -336,8 +339,34 @@ static void detail_tick(void){
     if(scene==ST_DETAIL_SHOWROOM || !(frame&3u))st_draw_menu_detail(scene,frame,phase);
 }
 
+/* Ink 2 belongs only to changed segments. The same palette also
+ * holds the stable text and retained bars. Never recolor the gauge,
+ * availability message or shield charge on a sale. */
+static void yard_ink(uint8_t phase){
+    static const palette_color_t gain[]={RGB(17,31,21),RGB(13,28,17),RGB(10,25,14),RGB(7,22,11)};
+    static const palette_color_t loss[]={RGB(31,23,10),RGB(29,20,8),RGB(27,17,6),RGB(25,14,5)};
+    if(yard_mask==ST_YARD_SHIP){
+        set_bkg_palette_entry(ST_UI_GOOD,2u,gain[phase]);
+        set_bkg_palette_entry(ST_UI_CAUTION,2u,loss[phase]);
+    }else if(yard_mask)set_bkg_palette_entry(0u,2u,yard_mask==ST_YARD_GAIN?gain[phase]:loss[phase]);
+}
+void st_yard_highlight(uint8_t kind) __banked {
+    yard_mask=kind;
+    yard_frame=0;
+    yard_ink(0u);
+    if(reduced_motion)yard_mask=0u;
+}
+static void yard_tick(void){
+    static const uint8_t levels[]={0u,1u,2u,3u,3u,2u,1u,0u};
+    /* Let the input and the full quote settle before either pulse. */
+    if(++yard_frame<12u || (yard_frame&3u))return;
+    yard_ink(levels[((yard_frame-12u)>>2u)&7u]);
+    if(yard_frame==72u)yard_mask=0u;
+}
+
 void st_cinematic_tick(uint8_t keys) __banked {
     uint8_t drift;
+    if(yard_mask)yard_tick();
     if (reduced_motion || scene == CINE_NONE)return;
     if(scene==CINE_CONTACT && frame>=16u){
         if(!contact_wide && !contact_wreck && contact_action!=ST_ENC_ACTION_FLEE){

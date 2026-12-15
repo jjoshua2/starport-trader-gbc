@@ -259,7 +259,49 @@ static void check_partial_shield_value(void){
     assert(st_game_purchase_ship(&g,4u)==ST_TRADE_OK);
     assert(g.credits==credits-62700UL && g.shield[0]==ST_BUYABLE_SHIELDS && g.shield[1]==ST_BUYABLE_SHIELDS);
 }
+static void check_comparisons(void){
+    STGame before,after;
+    int8_t gear[ST_SLOTS];
+    uint8_t hull,keep,difficulty,item,skill;
+    fresh();
+    g.ship_type=ST_SHIP_GRASSHOPPER;
+    g.gadget[0]=ST_GADGET_EXTRA_BAYS;
+    g.gadget[1]=ST_GADGET_FUEL_COMPACTOR;
+    g.campaign.medicine=1u;
+    before=g;
+    for(hull=0u;hull<ST_BUYABLE_SHIPS;hull++)for(keep=0u;keep<8u;keep++){
+        if(keep&~st_game_ship_transfer_mask(&g,hull))continue;
+        st_ship_planned_gadgets(&g,hull,keep,gear);
+        assert(!memcmp(&before,&g,sizeof(g)));
+        after=g;
+        if(hull!=g.ship_type)assert(st_game_purchase_ship_selected(&after,hull,keep)==ST_TRADE_OK);
+        assert(!memcmp(gear,after.gadget,ST_SLOTS));
+        assert(st_loadout_bays(&g,hull,gear)==st_game_cargo_bays(&after));
+        assert(st_loadout_fuel(hull,gear)==st_game_fuel_tanks(&after));
+    }
+    fresh();
+    g.ship_type=ST_SHIP_GRASSHOPPER;
+    g.commander_pilot=1u;
+    g.gadget[0]=ST_GADGET_CLOAKING;
+    for(difficulty=0u;difficulty<=4u;difficulty++){
+        g.difficulty=difficulty;
+        for(item=ST_GADGET_AUTO_REPAIR;item<=ST_GADGET_TARGETING;item++){
+            after=g;
+            assert(st_game_buy_equipment(&after,ST_EQUIP_GADGET,item)==ST_TRADE_OK);
+            memcpy(gear,g.gadget,ST_SLOTS);
+            gear[1]=item;
+            for(skill=0u;skill<4u;skill++)
+                assert(st_loadout_skill(&g,skill,gear)==st_game_effective_skill(&after,skill));
+        }
+    }
+    g.difficulty=4u;
+    memset(gear,-1,sizeof(gear));
+    assert(st_game_effective_skill(&g,ST_SKILL_PILOT)==2u);
+    assert(st_loadout_skill(&g,ST_SKILL_PILOT,gear)==1u);
+}
+
 int main(void){
+    check_comparisons();
     uint8_t i;
     int32_t delta;
     check_preview();

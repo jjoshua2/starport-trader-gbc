@@ -9,6 +9,8 @@
 #include "ship_showcase.h"
 #include "shipyard_ui.h"
 #include "crew.h"
+#include "yard_preview.h"
+#include "cinematic.h"
 #include "cargo_quests.h"
 #include "ui_colors.h"
 #include "ui_controls.h"
@@ -20,46 +22,6 @@ static void ledger(uint8_t y,const char *label,uint32_t amount,uint8_t role){
     memcpy(row+19u-n,digits,n);
     set_bkg_tiles(0u,y,20u,1u,row);
     if(role)st_ui_color_row(y,role);
-}
-
-static void metric(uint8_t x,uint16_t value,uint16_t base,uint8_t compare){
-    uint8_t role=0u;
-    if(compare){
-        role=value>base?ST_UI_GOOD:value<base?ST_UI_CAUTION:ST_UI_INFO;
-        value=value>=base?value-base:base-value;
-        fill_bkg_rect_attributes(x,11u,6u,1u,role);
-        VBK_REG=VBK_TILES;
-    }
-    gotoxy(x+(value>=100u?1u:2u),11u);
-    if(compare && value)putchar(role==ST_UI_GOOD?'+':'-');
-    printf("%u",(unsigned)value);
-}
-
-static void specs(const STGame *g,const STShipType *s,uint8_t hull,uint8_t compare){
-    const STShipType *base=&st_shiptypes[g->ship_type];
-    gotoxy(1u,10u);printf("CARGO");gotoxy(8u,10u);printf("FUEL");gotoxy(15u,10u);printf("HULL");
-#ifdef ST_ACHIEVEMENT_REVIEW
-    if(st_game_has_gadget(g,F_CRADLE)){
-        uint8_t slot,kept=0u,bays=s->cargo_bays;
-        for(slot=0u;slot<ST_SLOTS && kept<s->gadget_slots;slot++){
-            int8_t id=g->gadget[slot];
-            if(id==F_CRADLE){bays-=2u;break;}
-            if(id==ST_GADGET_FUEL_COMPACTOR || id>=F_SURVEY)++kept;
-        }
-        metric(0u,bays,base->cargo_bays-2u,compare);
-    }else
-#endif
-    metric(0u,s->cargo_bays,base->cargo_bays,compare);
-    metric(7u,s->fuel_tanks,base->fuel_tanks,compare);
-    metric(14u,s->hull_strength,base->hull_strength,compare);
-    gotoxy(0u,12u);
-    if(compare){
-        printf("%u cr/fuel  Need T%u",(unsigned)s->fuel_cost,(unsigned)s->min_tech);
-    }else{
-        printf("W:%u S:%u G:%u Crew:%u",(unsigned)s->weapon_slots,
-            (unsigned)s->shield_slots,(unsigned)s->gadget_slots,(unsigned)st_crew_capacity(hull));
-    }
-    st_ui_color_row(12u,ST_UI_INFO);
 }
 
 /* The player may keep only the rare items that fit the next hull.
@@ -129,9 +91,13 @@ void st_draw_ship_offer(const STGame *g,uint8_t hull,uint8_t page,uint8_t keep,u
     else if(status==ST_TRADE_NO_FUNDS)warning=g->credits>=(uint32_t)delta?"FEES RESERVED":"NOT ENOUGH CREDITS";
     else if(!confirm && !st_game_ship_gear_fits(g,hull))warning="Some gear sold";
 
+    if(confirm){
+        st_yard_highlight(0u);
+        if(owned && !pests)st_yard_kept_capacity(g,hull,keep);
+    }
     if(!confirm){
-        specs(g,s,hull,page==ST_OFFER_DETAILS);
-        gotoxy(0u,16u);printf(page?"Select: Showroom":"Up/Dn  SEL: Compare");
+        st_yard_ship_panel(g,hull,keep,page,mode);
+        gotoxy(0u,16u);printf(page?"Select: Showroom":"Up/Dn  SEL: Slots");
         st_ui_color_row(16u,ST_UI_INFO);
     }else if(owned)transfers(g,hull,owned,available,keep);
     else{

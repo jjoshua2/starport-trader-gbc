@@ -169,6 +169,8 @@ typedef struct {
 #define ST_SKILL_FIGHTER 1u
 #define ST_SKILL_TRADER 2u
 #define ST_SKILL_ENGINEER 3u
+uint8_t st_loadout_skill(const STGame *g,uint8_t skill,const int8_t *gadgets) ST_GAME_BANKED;
+uint8_t st_loadout_has(const int8_t *gadgets,uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_effective_skill(const STGame *g,uint8_t skill) ST_GAME_BANKED;
 uint8_t st_game_new_commander(STGame *g,uint32_t seed,uint8_t difficulty,
                               uint8_t pilot,uint8_t fighter,uint8_t trader,uint8_t engineer) ST_GAME_BANKED;
@@ -267,6 +269,10 @@ uint32_t st_game_available_loan(const STGame *g) ST_GAME_BANKED;
 uint32_t st_game_borrow(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint32_t st_game_repay(STGame *g,uint32_t requested) ST_GAME_BANKED;
 uint8_t st_game_cargo_bays(const STGame *g) ST_GAME_BANKED;
+/* Read-only capacity with a proposed loadout, including reserved bays. */
+uint8_t st_loadout_bays(const STGame *g,uint8_t hull,const int8_t *gadgets) ST_GAME_BANKED;
+uint8_t st_loadout_fuel(uint8_t hull,const int8_t *gadgets) ST_GAME_BANKED;
+void st_ship_planned_gadgets(const STGame *g,uint8_t next,uint8_t keep,int8_t *out) ST_GAME_BANKED;
 uint8_t st_game_has_gadget(const STGame *g,uint8_t item) ST_GAME_BANKED;
 uint8_t st_game_fuel_tanks(const STGame *g) ST_GAME_BANKED;
 uint16_t st_game_hull_max(const STGame *g) ST_GAME_BANKED;

@@ -5,6 +5,7 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "equipment_ui.h"
+#include "yard_preview.h"
 #include "ui_controls.h"
 #include "ui_colors.h"
 #include "ui_text_row.h"
@@ -107,6 +108,7 @@ static void begin(const STGame *g,uint8_t selling,uint8_t confirm){
     VBK_REG=VBK_TILES;
     set_bkg_palette(0u,6u,terminal_ink[0]);
     set_bkg_data(EQ_RULE,4u,chrome);
+    st_yard_load_meter();
     if(selling)set_bkg_data(EQ_GAUGE,9u,st_gauge_patterns);
     st_ui_colors_claim();
     /* Longest world name is ten glyphs; the two fields do not touch. */
@@ -181,9 +183,14 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t cursor,uint8_t co
     if(partial!=1u){tabs(cat);buy_slots(g,cat);}
     index_row(0u,cursor,cat==ST_EQUIP_WEAPON?ST_BUYABLE_WEAPONS:cat==ST_EQUIP_SHIELD?ST_BUYABLE_SHIELDS:ST_GADGET_OFFERS(g));
 #ifdef ST_ACHIEVEMENT_REVIEW
-    if(cat==ST_EQUIP_GADGET && g->career_extension[ST_NG_CAREER_BYTE])
-        label(12u,0u,item==ST_GADGET_SMUGGLER?"Hide 1-2 units: 95%":"");
+    if(cat==ST_EQUIP_GADGET && item==ST_GADGET_SMUGGLER)
+        label(12u,0u,"Hide 1-2 units: 95%");
+    else
 #endif
+    if(cat==ST_EQUIP_GADGET){
+        if(status==ST_TRADE_OK)number(12u,0u,"After:",g->credits-cost);
+        else label(12u,0u,"");
+    }
     label(4u,0u,name(cat,item));
     effect(cat,item);
     number(6u,5u,"Cost:",cost);
@@ -198,6 +205,7 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t cursor,uint8_t co
 #endif
     if(status==ST_TRADE_NO_FUNDS && g->credits>=cost)status_line(status,"FEES RESERVED");
     else status_line(status,cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)?"ALREADY INSTALLED":0);
+    st_yard_gear_panel(g,cat,item,ST_SLOTS,status);
     if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Item");
     st_ui_equipment_panel(cat,item,(uint8_t)!partial);
     st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):
@@ -228,18 +236,8 @@ void st_draw_equipment_sell(const STGame *g,uint8_t cat,uint8_t slot,uint8_t con
     }
     label(14u,0u,feedback==ST_TRADE_OK?"DONE":confirm?"Confirm sale?":status==ST_TRADE_OK?"Review sale":"");
     color(0u,14u,20u,feedback==ST_TRADE_OK?3u:0u);
-    if(status==ST_TRADE_NO_SPACE)status_line(status,0);
-#ifdef ST_ACHIEVEMENT_REVIEW
-    else if(status==ST_TRADE_OK && cat==ST_EQUIP_GADGET && owned==F_CRADLE){
-        number(15u,0u,"Bays after sale",st_game_cargo_bays(g)+2u);color(0u,15u,20u,3u);
-    }
-#endif
-    else if(status==ST_TRADE_OK && cat==ST_EQUIP_GADGET && owned==ST_GADGET_FUEL_COMPACTOR){
-        number(15u,0u,"Fuel cap becomes",st_shiptypes[g->ship_type].fuel_tanks);color(0u,15u,20u,4u);
-    }else{
-        label(15u,0u,"");
-        color(0u,15u,20u,0u);
-    }
+    status_line(status==ST_TRADE_NO_SPACE?status:ST_TRADE_OK,0);
+    st_yard_gear_panel(g,cat,(uint8_t)owned,slot,status);
     if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Slot");
     st_ui_equipment_panel(cat,slot>=cap?254u:owned<0?255u:(uint8_t)owned,(uint8_t)!partial);
     st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):ST_CTL_NONE,confirm?ST_CTL_CANCEL:ST_CTL_BACK,7u);

@@ -68,7 +68,8 @@ def fitted(p, name, capacity, kept, output):
 def check_review(p, name, count, capacity, keep, cash, output):
     rows = screen_lines(p)
     p.screen.image.save(output)
-    assert rows[0].startswith("CONFIRM TRADE") and rows[1] == name, rows
+    caps = {"Firefly": "C20 F17", "Bumblebee": "C25 F15"}
+    assert rows[0].startswith("CONFIRM TRADE") and rows[1] == name.ljust(12) + caps[name], rows
     want = f"Lightning   KEEP {capacity}/{count}" if keep else "Lightning       SELL"
     assert rows[10] == want, ("Wrong rare-shield transfer", want, rows)
     assert not rows[11] and not rows[12], "Transfer label overflowed into another row"

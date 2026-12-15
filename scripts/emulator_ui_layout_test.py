@@ -485,13 +485,13 @@ def check_equipment_sale(p,out):
     rows=screen_lines(p)
     assert rows[4]=="Beam laser" and rows[11:13]==["Refund: 9375","After: 10375"],rows
     press(p,"a")
-    assert screen_lines(p)[14:]==["Confirm sale?","","","A: Confirm B: Cancel"]
+    assert screen_lines(p)[14:]==["Confirm sale?","Power 25>0","","A: Confirm B: Cancel"]
     press(p,"b")
     assert screen_lines(p)==rows
     press(p,"right")
     rows=screen_lines(p)
     assert rows[5]=="Shield max: 100" and rows[6]=="Charge: 22/100" and rows[8]=="22%",rows
-    assert rows[11:13]==["Refund: 3750","After: 4750"],rows
+    assert rows[11:13]==["Refund: 3750","After: 4750"] and rows[15]=="Shield 100>0",rows
     p.screen.image.save(out/"equipment-sell-quote.png")
     press(p,"right")
     rows=screen_lines(p)
@@ -570,7 +570,10 @@ def check_ship_quote(p, out, fixture):
     details=screen_lines(p)
     assert details[0].startswith("COMPARE SHIPS") and details[13]==quote,details
     assert details[1]==rows[1] and picture()==art
-    assert details[11].split()==["+5","+3","0"] and "Need T5" in details[12] and "At T7" in details[15],details
+    assert rows[10:13]==["Cargo 15>20","Fuel 14>17","Hull 100=100"],rows
+    assert details[10].split()==["Laser","1=1","Shield","0>1"],details
+    assert details[11].split()==["Gear","1=1","Crew","0=0"],details
+    assert "Need T5" in details[12] and "At T7" in details[15],details
     p.screen.image.save(out/f"ship-{fixture}-details.png")
     press(p,"a")
     confirm=screen_lines(p)
