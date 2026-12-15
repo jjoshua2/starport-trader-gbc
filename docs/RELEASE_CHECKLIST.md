@@ -24,6 +24,10 @@ replace the physical checks below.
   with a hold for save and exit. Check repeat speed, sealed goods,
   withdrawal cancellation and the Silent Cargo seizure warning.
 
+- [ ] On a first Pathfinder run, visit Cairn before surveying Vale. Check
+  the hint and B Map. At Vale, compare the unavailable array with the
+  ordinary survey, then replay with a fitted array. Verify that the
+  requirement fits above the tabs and only usable actions show A Accept.
 - [ ] Check the host Frontier and selected-player SRAM tests. Inspect the
   `frontier/` captures in both integrated clock archives. Match the tested
   cartridge and corresponding source to the same commit.

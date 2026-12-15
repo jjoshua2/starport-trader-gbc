@@ -379,6 +379,30 @@ static void mission(void){
     }
     if(!i)line(13u,f.here?"Sector map":"Show on galaxy map");
 }
+static const char *block_reason(uint8_t rc){
+    switch(rc){
+    case FD_NO_SERVICE:return "At Spire only";
+    case FD_HULL_FULL:return "Hull already full";
+    case FD_GO_HAVEN:return ui.tab==FD_BOARD?"Sign at Haven":"Land crew at Haven";
+    case FD_GO_CAIRN:return "File at Cairn";
+    case FD_GO_VALE:return "Visit Vale first";
+    case FD_NEED_RESCUE:return "Rescue crew first";
+    case FD_NEED_FOOD:return "Need 3 food";
+    case FD_NEED_WATER:return "Need 2 water";
+    case FD_COMMIT_FIRST:return "Commit first";
+    case FD_SEALED:return "Cargo sealed";
+    case FD_NEED_ARRAY:return "Need survey array";
+    case FD_NEED_CRADLE:return "Need rescue cradle";
+    case FD_NEED_RIG:return "Need salvage rig";
+    case FD_NEED_BAY:return "Need 1 free bay";
+    case FD_NEED_FOUR:return "Need 4 free bays";
+    case FD_NEED_CONSENT:return "Get consent at Vale";
+    case FD_NEED_ALLY:return "Need Free standing 2";
+    case F_NEED:return "None aboard";
+    case F_SPACE:return "Hold full / reserve";
+    default:return errors[rc];
+    }
+}
 static void actions(void){
     uint8_t a=ST_CTL_ACCEPT,b=ST_CTL_MISSION,rc=st_front_block();
     uint8_t choice=ui.tab==FD_STORY?st_front_choices(ui.cursor):255u;
@@ -411,13 +435,7 @@ static void actions(void){
     if(rc){
         a=ST_CTL_NONE;
         if(ui.tab!=FD_MAP && !(ui.tab==FD_SHOP && ui.cursor!=3u))
-            row(15u,rc==FD_NO_SERVICE?"At Spire only":rc==FD_HULL_FULL?"Hull already full":
-                rc==FD_GO_HAVEN?(ui.tab==FD_BOARD?"Sign at Haven":"Land crew at Haven"):
-                rc==FD_GO_CAIRN?"File at Cairn":rc==FD_GO_VALE?"Visit Vale first":
-                rc==FD_NEED_RESCUE?"Rescue crew first":rc==FD_NEED_FOOD?"Need 3 food":
-                rc==FD_NEED_WATER?"Need 2 water":rc==FD_COMMIT_FIRST?"Commit first":
-                rc==FD_SEALED?"Cargo sealed":rc==F_NEED?"None aboard":
-                rc==F_SPACE?"Hold full / reserve":errors[rc],gold);
+            row(15u,block_reason(rc),gold);
     }
     st_ui_action_footer(a,b,7u);
 }
