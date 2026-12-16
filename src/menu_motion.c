@@ -52,8 +52,10 @@ void st_menu_motion_begin(void) ST_GAME_BANKED {
     switch(st_main_page){
     case PAGE_TITLE:st_fresh_result=0u;break;
     case PAGE_MAP:case PAGE_QUEST_LOG:case PAGE_PORT_REPORT:
-    case PAGE_MARKET:case PAGE_TRADE:case PAGE_GEAR_LIST:case PAGE_GEAR_SELL:
+    case PAGE_MARKET:case PAGE_GEAR_LIST:case PAGE_GEAR_SELL:
     case PAGE_RANKINGS:begin(IDLE);break;
+    /* Orbital quantity shares VRAM with the suspended encounter. */
+    case PAGE_TRADE:if(st_main_dumping<2u)begin(IDLE);break;
     case PAGE_NEWS:if(st_main_game.news_paid)begin(PRINT);break;
     }
 }
@@ -193,7 +195,7 @@ static void paint(uint8_t step){
         place(0u,DUST,122u+step,12u-step/3u);
         place(1u,glow,144u,2u);break;
     case PAGE_MARKET:place(0u,glow,8u,32u+st_main_good*8u);break;
-    case PAGE_TRADE:cargo(st_main_dumping>=2u?st_main_enc_good:st_main_good,step,glow);break;
+    case PAGE_TRADE:cargo(st_main_good,step,glow);break;
     case PAGE_GEAR_LIST:case PAGE_GEAR_SELL:{
         uint8_t cat=st_main_page==PAGE_GEAR_LIST?st_main_gear_category:st_main_sell_category;
         if(cat==ST_EQUIP_SHIELD)place(0u,step&4u?ARC_A:ARC_B,12u,49u);

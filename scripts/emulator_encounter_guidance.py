@@ -239,10 +239,14 @@ class Check:
                         assert "Quantity:" in " ".join(screen_lines(p)), (name, screen_lines(p))
                         unchanged()
                         capture(f"quantity-{action}")
+                        # Remain in the dialog past the idle art window. The
+                        # suspended contact still owns its sprite patterns.
+                        p.tick(125, render=False)
                         press(p, "b", 90 * self.scale)
                         assert value("st_main_enc_choice") == index
                         footer(p, *labels(index))
                         assert maps(p) == before
+                        assert bytes(p.memory[1, 0x8000:0x9800]) == patterns, (name, "orbital return changed art")
                         unchanged()
                 if meta["back"] == 255:
                     before = maps(p)
