@@ -596,6 +596,8 @@ endif
 $(ROM): src/moon_finale_data.c src/moon_finale.c src/moon_finale.h src/moon_finale_tiles.h
 endif
 
+$(ROM): src/menu_motion.c src/menu_motion.h
+
 # Host-only policy playtesting; no bot code is linked into the ROM.
 .PHONY: test-playthrough-smoke test-playthrough-stress test-playthrough-sanitize
 PLAYTHROUGH_ARGS ?= --seeds 50 --max-voyages 300 --max-days 500

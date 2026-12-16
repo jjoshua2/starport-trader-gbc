@@ -6,6 +6,7 @@
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include "cinematic.h"
+#include "menu_motion.h"
 #include "dock_hull.h"
 #include "yard_preview.h"
 #include "cinematic_tiles.h"
@@ -460,6 +461,7 @@ void st_cinematic_tick(uint8_t keys) __banked {
     uint8_t drift;
     if(yard_mask)yard_tick();
     if (reduced_motion || scene == CINE_NONE)return;
+    if(scene==ST_DETAIL_PANEL){st_menu_motion_tick(keys);return;}
     if(scene==CINE_CONTACT && frame>=16u){
         if(!contact_wide && !contact_wreck && contact_action!=ST_ENC_ACTION_FLEE){
             if(keys || st_main_enc_auto){

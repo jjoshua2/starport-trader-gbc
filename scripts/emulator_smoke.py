@@ -161,7 +161,7 @@ press(p,"a",settle=240)
 from emulator_local_chart_latency import page as check_chart_page
 check_chart_page(p,"local")
 img(p,"05a-navigator-default.png")
-press(p,"start",settle=120)
+press(p,"start",settle=80)  # Verify the static chart before the idle route light.
 check_chart_page(p,"galaxy")
 star_map=img(p,"05a-star-chart.png")
 assert changed(back,star_map), "Galaxy chart did not open"

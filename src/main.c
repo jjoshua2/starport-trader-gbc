@@ -20,6 +20,7 @@
 #include "main_game.h"
 #include "audio.h"
 #include "cinematic.h"
+#include "menu_motion.h"
 #include "approach.h"
 #include "hangar.h"
 #include "hub_landscape.h"
@@ -1003,6 +1004,7 @@ static void press_flight(uint8_t key){
                 if(st_main_campaign_feedback==ST_TRADE_OK){
                     ST_PRECACHE_VALIDATE();
                     save_active();
+                    draw();st_delivery_mark(event);return;
                 }
             }
         }
