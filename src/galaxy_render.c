@@ -14,6 +14,7 @@
 
 #include "galaxy_render.h"
 #include "map_projection.h"
+#include "menu_motion.h"
 #include "departure_guidance.h"
 #include "experiment.h"
 #include "trade_screen.h"
@@ -286,8 +287,11 @@ static const uint8_t chart_tiles[9u*16u]={
 static uint8_t chart_index(uint8_t x,uint8_t y){
     return (uint8_t)((y-ST_MAP_Y0)*ST_MAP_COLUMNS+x-ST_MAP_X0);
 }
-static void mark(uint8_t *chart,const STSystem *system,uint8_t tile){
-    chart[MAP_CELL(system)]=tile;
+uint8_t st_route_origin,st_route_goal;
+static uint8_t mark(uint8_t *chart,const STSystem *system,uint8_t tile){
+    uint8_t index=MAP_CELL(system);
+    chart[index]=tile;
+    return index;
 }
 
 static void draw_route(uint8_t *chart,const STSystem *from,const STSystem *to){
@@ -348,6 +352,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
     const STSystem *home=&g->galaxy.systems[g->current];
     uint8_t valid=jump ? selected<ST_SYSTEMS && selected!=g->current : st_map_is_reachable(g,selected);
     uint8_t worlds[ST_MAP_QUEST_MAX],known=st_map_quest_targets(g,worlds),near=0u,selected_quest=0u;
+    st_route_goal=MAP_CELLS;
     if(valid){
         const STSystem *dest=&g->galaxy.systems[selected];
         uint8_t wormhole=st_is_wormhole_route(&g->galaxy,g->current,selected);
@@ -355,7 +360,7 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
                         st_map_row(home)==st_map_row(dest);
         draw_route(chart,home,dest);
         if(known)near=quest_overlay(g,chart,worlds,known,selected,tracked,&selected_quest);
-        mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
+        st_route_goal=mark(chart,dest,overlap ? TILE_STAR_BOTH : (wormhole ? TILE_STAR_WORMHOLE : TILE_STAR_TARGET));
         publish_chart(g,chart);
         if(partial)fill_bkg_rect(0,14,20,2u,0u);
         gotoxy(0,14);printf("%s",st_system_names[selected]);
@@ -519,7 +524,7 @@ void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8
             if(!mask){mask=1u;++byte;}
         }
     }
-    mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
+    st_route_origin=mark(chart,&g->galaxy.systems[g->current],TILE_STAR_HOME);
     cache_chart(chart);
 #ifdef ST_MAP_VISIT_CACHE
     visit_world=g->current;visit_fuel=g->fuel;visit_routes=routes;
@@ -552,11 +557,11 @@ void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t
 /* Separate stack frames: the exploration view never nests its chart
  * scratch buffer inside the ordinary route/tech renderer. */
 void st_draw_galaxy_map_mode(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
-    if(map_view==ST_MAP_VIEW_EXPLORE)st_draw_explore(g,selected,1u);
+    if(map_view==ST_MAP_VIEW_EXPLORE){st_route_goal=MAP_CELLS;st_draw_explore(g,selected,1u);}
     else draw_galaxy_base(g,selected,jump,tracked);
 }
 void st_move_galaxy_target(const STGame *g,uint8_t selected,uint8_t jump,uint8_t tracked) ST_RENDER_BANKED {
-    if(map_view==ST_MAP_VIEW_EXPLORE)st_draw_explore(g,selected,0u);
+    if(map_view==ST_MAP_VIEW_EXPLORE){st_route_goal=MAP_CELLS;st_draw_explore(g,selected,0u);}
     else move_galaxy_base(g,selected,jump,tracked);
 }
 uint8_t st_map_side_target(const STGame *g,uint8_t selected,uint8_t forward,uint8_t local) ST_RENDER_BANKED {

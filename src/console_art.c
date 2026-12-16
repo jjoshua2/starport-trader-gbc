@@ -7,6 +7,7 @@
 #include "console_art.h"
 #include "sram_gb.h"
 #include "cinematic.h"
+#include "menu_motion.h"
 #include "main_screen.h"
 #include "campaign.h"
 #include "ui_colors.h"
@@ -69,6 +70,7 @@ void st_console_rule(uint8_t row,uint8_t palette) ST_GAME_BANKED {
 void st_console_result_rule(void) ST_GAME_BANKED {
     uint8_t result=st_sram_result_best();
     st_console_rule(15u,0u);
+    st_record_mark(result);
     if(result==ST_BEST_FIRST){gotoxy(3u,15u);printf(" FIRST SCORE  ");}
     else if(result==ST_BEST_NEW){gotoxy(2u,15u);printf(" NEW BEST SCORE ");}
     else if(result==ST_BEST_TIED){gotoxy(1u,15u);printf("  TIED BEST SCORE ");}
@@ -116,7 +118,10 @@ static const uint8_t accents[][16]={
     {0,0xc0,0xc0,0},
     /* Badge / running lamp. */
     {0,0x60,0,0x60},
-    {0x60,0x60,0x60,0x60}
+    {0x60,0x60,0x60,0x60},
+    /* Outbound relay wavefront, narrow then wide. */
+    {0,0,0,0,0,0x20,0,0x10,0,0x10,0,0x20},
+    {0,0,0,0x40,0,0x20,0,0x10,0,0x10,0,0x20,0,0x40}
 };
 static void glint(uint8_t id,uint8_t x,uint8_t y,uint8_t tile){
     set_sprite_tile(id,tile);
@@ -207,7 +212,7 @@ void st_draw_menu_detail(uint8_t scene,uint8_t frame,uint8_t phase) __banked {
     case ST_DETAIL_RELAY:
         /* Beacon and moving reflected light, inside the three-row strip. */
         glint(0u,22u,11u,i);
-        glint(1u,78u+(phase-80u),19u,3u);
+        glint(1u,30u+(phase-80u),11u,i?15u:14u);
         break;
 #endif
     case ST_DETAIL_HARBOR:

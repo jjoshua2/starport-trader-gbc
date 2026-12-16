@@ -6,6 +6,18 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Route and menu motion (#574, #577–579)
+
+- [ ] On the Chromatic, follow a short and a long route on both charts.
+  Change targets mid-pass, check T against the log, then try a crowded
+  chart and an overlapping pair. Verify the clock leaves digits legible.
+- [ ] Browse all goods and fitted slots, including empty slots. Check
+  contrast on the tiny lamps, gear and shield. Verify urgent warnings
+  replace the planet. Read paid headlines and the Frontier relay.
+- [ ] Resume from the moving title. Check that only fresh records sparkle
+  on the score line and a hand-in gets a single check. Repeat with
+  Reduced Motion and verify immediate controls and steady art.
+
 ## Bank forecasts (#573)
 
 - [ ] Borrow, partially repay and clear a loan. Match each pair of

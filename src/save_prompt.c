@@ -7,6 +7,7 @@
 #include "audio.h"
 #include "career.h"
 #include "cinematic.h"
+#include "menu_motion.h"
 #include "sram_gb.h"
 #include "ui_colors.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
@@ -99,6 +100,7 @@ static void commit_result(void){
         st_audio_play(ST_AUDIO_DENIED);
         return;
     }
+    st_fresh_result=1u;
     st_main_saved_game_status=ST_SAVE_RESULT;
     st_main_page=PAGE_ENDING;
     /* No ending art, interlude, cue or durable achievement notice may

@@ -2,6 +2,21 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## Route and menu motion (#574, #577–579)
+
+The light follows the selected route. A separate pulse beside T marks the
+tracked name, even if you select another destination. Overlapping markers,
+Exploration and crowded local skies can omit the route light. The log clock
+only marks an already visible deadline. Delivery checks follow successful
+hand-ins. The record flourish requires a freshly committed first or best score.
+
+An idle pass begins after 104 quiet ticks and lasts 48 ticks, about 1.74 s
+of rest and 0.8 s of movement on the first pass. Subsequent passes are
+256 ticks apart. Paid print, completion and score effects run once per
+presentation. All cues are silent and optional. Reduced Motion retains
+the complete text and static art. The title trail and Frontier relay follow
+their scenes' own timing.
+
 ## Bank forecasts (#573)
 
 The amount editor keeps the current account above the controls and the

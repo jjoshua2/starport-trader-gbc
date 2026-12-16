@@ -37,6 +37,7 @@ printf '%s\n' \
   "trade-panels:$PYTHON scripts/emulator_trade_panel_review.py $ROM $PLANNER build/smoke" \
   "navigation:$PYTHON scripts/emulator_navigation_test.py $ROM" \
   "bank-ui:$PYTHON scripts/emulator_bank_ui_test.py $ROM" \
+  "menu-motion:$PYTHON scripts/emulator_menu_motion.py $ROM $PLANNER" \
   "service-ui:$PYTHON scripts/emulator_service_test.py $ROM $PLANNER" \
   "ui-layout:$PYTHON scripts/emulator_ui_layout_test.py $ROM $PLANNER" \
   "idle-timing:$PYTHON scripts/emulator_idle_timing.py $ROM $PLANNER" \

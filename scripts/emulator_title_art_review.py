@@ -83,15 +83,18 @@ def motion_frames(p,expected,preview=True,prompt=0,slot=None,legacy_cue=False):
     """Share the existing complete artwork/motion gate with family titles."""
     rows=screen_lines(p)[12:]
     frames=[];glints=set();phases=set();lamp_states=set();flames=set();positions=[]
+    trail=set()
     for _ in range(160 if preview else 64):
         p.tick(4,render=True)
         cols,phase,dim=verify_art(p,expected,prompt,slot=slot,legacy_cue=legacy_cue)
         glints.update(cols);phases.add(phase);lamp_states.add(frozenset(dim))
         if not preview:assert screen_lines(p)[12:]==rows
+        if p.memory[0xfe00+14*4]:trail.add(p.memory[0xfe01+14*4])
         flames.add((p.memory[0xfe00+12*4],p.memory[0xfe00+12*4+2]))
         positions.append(p.memory[0xfe01]);frames.append(p.screen.image.convert("RGB"))
     assert len({im.tobytes() for im in frames})>2,"Title shuttle no longer animates"
     if preview:
+        assert len(trail)>=8 and min(trail)>=12 and max(trail)<=52,("missing sky trail",trail)
         assert len(glints)==20,("logo sweep did not cover width",glints)
         assert len(phases)>=12,("moon did not rotate",phases)
         assert len(lamp_states)>=5 and len(set().union(*lamp_states))==len(expected[-1]),("missing independent lamp flicker",lamp_states)

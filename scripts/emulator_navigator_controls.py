@@ -95,7 +95,9 @@ class Controls:
         seen = [self.display()]
         self.p.button_press(key)
         try:
-            for frame in range(1, 161):
+            # Match Quest Navigator. Measure the complete redraw and settled
+            # OAM before the optional route light begins at idle tick 104.
+            for frame in range(1, 81):
                 self.p.tick(1, render=True)
                 if frame == 2:
                     self.p.button_release(key)

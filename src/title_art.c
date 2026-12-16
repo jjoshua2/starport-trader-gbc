@@ -73,8 +73,25 @@ static void title_glint_column(uint8_t col,uint8_t bright){
     set_bkg_tiles(col,16u,1u,2u,span);
     VBK_REG=VBK_TILES;
 }
+/* A short trail crosses the empty sky beside the slot label. OBJ 14
+ * is outside the freighter and exhaust. No mural or font tiles change. */
+static void shooting_star(uint8_t frame){
+    static const palette_color_t sky[]={0,0,RGB(10,16,23),RGB(23,26,27)};
+    static const uint8_t trail[16]={0,0,0,0,0,0,0,0x0e,0x10,0x70};
+    if(frame==80u){
+        VBK_REG=VBK_ATTRIBUTES;
+        set_sprite_data(0u,1u,trail);
+        VBK_REG=VBK_TILES;
+        set_sprite_palette(5u,1u,sky);
+        set_sprite_tile(14u,0u);
+        set_sprite_prop(14u,S_BANK|5u);
+    }
+    if(frame>=80u && frame<120u)move_sprite(14u,52u-(frame-80u),14u+((frame-80u)>>2u));
+    if(frame==120u)hide_sprite(14u);
+}
 void st_title_art_glint(uint8_t frame) __banked {
     uint8_t col;
+    shooting_star(frame);
     /* 20 visible columns plus four offscreen steps. 0.53s rest
      * instead of 1.6s; no wait, and prompt and title sweep together. */
     if(!(frame&7u)){

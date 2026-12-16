@@ -20,6 +20,7 @@
 #include "main_game.h"
 #include "audio.h"
 #include "cinematic.h"
+#include "menu_motion.h"
 #include "hangar.h"
 #include "hub_landscape.h"
 #include "dock_hull.h"
@@ -253,6 +254,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
            &st_main_enc_good,&st_main_drawn_encounter_round,st_main_enc_last_action))return;
     st_dock_fire_clear();
     st_cinematic_clear();
+    st_menu_motion_begin();
     st_trade_render_clear();
     if(roster_resident){
         if(st_main_page==PAGE_ROSTER){
