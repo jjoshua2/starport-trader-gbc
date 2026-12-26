@@ -17,7 +17,9 @@ replace the physical checks below.
 - [ ] Hold A through a landing with a new quest. Check that only a
   fresh A accepts. Try B and reopen via Select then A. Repeat with
   insufficient cargo space and check that the blocked offer stays in Port Report.
-- [ ] Check the missing-pod hint on a trip without service costs. Compare
+- [ ] On a trip without service fees, check that the pod hint stays hidden
+  at 2,000 and 19,999 credits, appears at 20,000 and clears after purchase.
+  Trade ships and check that the Bank still shows the pod as ready. Compare
   destruction without a pod to automatic rescue after buying one at the Bank.
 
 ## Flight School and landing messages

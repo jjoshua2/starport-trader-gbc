@@ -30,7 +30,8 @@ ACTIVITY = ("Absent", "Minimal", "Few", "Some", "Moderate", "Many", "Abundant", 
 CASES = {"low": 10, "high": 0, "wide": 2, "blasters": 12, "crystals": 10,
          "allowed": 6, "not-aboard": 12, "empty-bans": 5, "one-ban": 10, "both": 5,
          "debt": 5, "interest": 5, "fees": None, "reactor": 5, "reactor-wild": 5, "jump": 5}
-SCENARIOS = {"warzone": 0, "warzone-bans": 5, "police": 2, "police-absent": 0}
+INTEGRATED_CASES = {"warzone": 0, "warzone-bans": 5, "police": 2, "police-absent": 0,
+                    "pod-cost": 10, "pod-below": 10, "pod-ready": 10}
 HUB, MAP, WARP = 1, 4, 5
 
 
@@ -157,7 +158,8 @@ class Voyage:
         required = w["status"] != 0 or s["jump"]
         assert rows[11] == f"{'Need cash' if required else 'Cash charge'}: {w['required_cash'] if required else w['cash_paid']}", rows
         assert rows[12] == (f"{'Reserve' if s['jump'] else 'Crew/cover'}: {s['services']}" if s["services"] else
-                            "No pod: Bank > Right" if "st_begin_commander" in self.names and not s["pod"] else ""), rows
+                            "No pod: Bank > Right" if "st_begin_commander" in self.names and
+                            not s["pod"] and s["credits"] >= 20000 else ""), rows
         shown = error or w["status"]
         warning = {6: "CANT PAY TRIP COSTS", 10: "DEBT LIMIT: NO WARP", 11: "WILD NEEDS BEAM"}
         assert rows[13] == (warning[shown] if shown else f"Interest: {w['interest']}" if not s["jump"] and w["interest"] else ""), rows
@@ -319,7 +321,7 @@ def main():
     cli.add_argument("--case", action="append")
     args = cli.parse_args()
     args.rom, args.planner, args.output = (path.resolve() for path in (args.rom, args.planner, args.output))
-    cases = CASES | (SCENARIOS if args.integrated else {})
+    cases = CASES | (INTEGRATED_CASES if args.integrated else {})
     if args.case:
         assert set(args.case) <= cases.keys(), args.case
         cases = {key: cases[key] for key in args.case}

@@ -17,6 +17,9 @@ typedef struct {
 } STTestVoyageRisk;
 static const STTestVoyageRisk st_test_voyage_cases[]={
     {"low",10u,0u,0u,0u,0u},
+    {"pod-cost",10u,0u,0u,0u,0u},
+    {"pod-below",10u,0u,0u,0u,0u},
+    {"pod-ready",10u,0u,0u,0u,0u},
     {"high",0u,0u,0u,0u,0u},
     {"wide",2u,0u,0u,0u,0u},
     {"blasters",12u,1u,0u,0u,0u},
@@ -80,6 +83,10 @@ static int st_test_voyage_setup(STGame *g,const STTestVoyageRisk *c,uint32_t *st
         if(target==ST_SYSTEMS)continue;
         *start_seed=seed;
         g->credits=(c->edge&ST_VOYAGE_INTEREST)?100u:20000u;
+        /* Same journey as low (20,000 without a pod), varying only cash or coverage. */
+        if(!strcmp(c->name,"pod-cost"))g->credits=2000u;
+        if(!strcmp(c->name,"pod-below"))g->credits=19999u;
+        if(!strcmp(c->name,"pod-ready"))g->services.escape_pod=1u;
         g->debt=(c->edge&ST_VOYAGE_DEBT)?100001UL:(c->edge&ST_VOYAGE_INTEREST)?100000UL:0u;
         if(c->edge&ST_VOYAGE_REACTOR){
             g->cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;

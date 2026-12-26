@@ -13,7 +13,10 @@ and the on-cartridge layout is unchanged.
 Select connects Buy and Average Prices in both directions. Purchases
 use local stock and prices. A new eligible quest appears on landing.
 B leaves it available in Port Report. Shops, hand-ins and blocked offers
-remain there. The Bank, voyage review and defeat screen explain pods.
+remain there. The Bank and defeat screen explain pods. The preflight
+reminder appears only with at least 20,000 credits in cash, no installed
+pod and no service fees to display. The 2,000-credit purchase price,
+automatic transfer on ship trades and one-use rescue remain unchanged.
 
 PyBoy checks cover both first-flight paths, changing skills, cold resume,
 cancelling a slot change, buying Water after comparing Japori, and flying
