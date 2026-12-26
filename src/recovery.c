@@ -16,6 +16,10 @@
 #include "experiment.h"
 #include "cargo_quests.h"
 #include <string.h>
+#if defined(__SDCC) && defined(ST_ACHIEVEMENT_REVIEW)
+/* Visual identity only. Read on a committed rescue, never on load. */
+uint8_t st_lost_hull;
+#endif
 
 int32_t st_recovery_ship_value(const STGame *game) ST_GAME_BANKED {
     return st_game_ship_without_cargo(game,1u);
@@ -89,6 +93,9 @@ static uint8_t recover_ship(STGame *game){
     for(i=0u;i<3u;i++)st_campaign_advance(game);
     st_experiment_advance(game,3u);
     st_scarab_ship_replaced(game);
+#if defined(__SDCC) && defined(ST_ACHIEVEMENT_REVIEW)
+    st_lost_hull=game->ship_type;
+#endif
     game->ship_type=0u;
     game->hull=st_shiptypes[game->ship_type].hull_strength;
     game->fuel=st_shiptypes[game->ship_type].fuel_tanks;

@@ -25,7 +25,6 @@ ST_PROFILE_POINT(warp_gauge)
 ST_PROFILE_POINT(warp_done)
 
 #define VOYAGE_RULE 208u
-#define POD_REMINDER_CREDITS 20000UL
 #define VOYAGE_GAUGE 212u
 static const palette_color_t base[4]={RGB(1,4,9),RGB(3,14,17),RGB(8,22,23),RGB(27,31,28)};
 static const uint8_t rule[16]={0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0};
@@ -144,12 +143,6 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
         number(11u,preview.cash_paid>9999999UL?"Charge:":"Cash charge:",preview.cash_paid);
     st_ui_color_row(11u,preview.status==ST_TRAVEL_NO_FUNDS?ST_UI_DANGER:ST_UI_INFO);
     if(services)number(12u,jump?"Reserve:":"Crew/cover:",services);
-#ifdef ST_ACHIEVEMENT_REVIEW
-    else if(!g->services.escape_pod && g->credits>=POD_REMINDER_CREDITS){
-        label(12u,"No pod: Bank > Right");
-        st_ui_color_row(12u,ST_UI_CAUTION);
-    }
-#endif
     if(shown_error!=ST_TRADE_OK){
         label(13u,warning(shown_error));st_ui_color_row(13u,ST_UI_DANGER);
     }else if(!jump && preview.interest){

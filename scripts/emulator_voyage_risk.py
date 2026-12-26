@@ -157,9 +157,7 @@ class Voyage:
         assert attrs(p, 10) == bytes([4 if w["known"] else 1]) * 20
         required = w["status"] != 0 or s["jump"]
         assert rows[11] == f"{'Need cash' if required else 'Cash charge'}: {w['required_cash'] if required else w['cash_paid']}", rows
-        assert rows[12] == (f"{'Reserve' if s['jump'] else 'Crew/cover'}: {s['services']}" if s["services"] else
-                            "No pod: Bank > Right" if "st_begin_commander" in self.names and
-                            not s["pod"] and s["credits"] >= 20000 else ""), rows
+        assert rows[12] == (f"{'Reserve' if s['jump'] else 'Crew/cover'}: {s['services']}" if s["services"] else ""), rows
         shown = error or w["status"]
         warning = {6: "CANT PAY TRIP COSTS", 10: "DEBT LIMIT: NO WARP", 11: "WILD NEEDS BEAM"}
         assert rows[13] == (warning[shown] if shown else f"Interest: {w['interest']}" if not s["jump"] and w["interest"] else ""), rows
@@ -329,6 +327,9 @@ def main():
     for kind, government in cases.items():
         report["cases"][kind] = run(args, kind, government)
         print(f"PASS {kind}: {report['cases'][kind]['entry_frames']}", flush=True)
+    if args.integrated and not args.case:
+        from emulator_pod import run as check_pod_landing
+        check_pod_landing(args.rom, args.planner)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"PASS: {len(cases)} native destination reviews; exact public baselines/market bans, fees and warnings, controls, travel and SRAM", flush=True)

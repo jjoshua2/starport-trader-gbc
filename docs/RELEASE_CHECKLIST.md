@@ -17,10 +17,15 @@ replace the physical checks below.
 - [ ] Hold A through a landing with a new quest. Check that only a
   fresh A accepts. Try B and reopen via Select then A. Repeat with
   insufficient cargo space and check that the blocked offer stays in Port Report.
-- [ ] On a trip without service fees, check that the pod hint stays hidden
-  at 2,000 and 19,999 credits, appears at 20,000 and clears after purchase.
-  Trade ships and check that the Bank still shows the pod as ready. Compare
-  destruction without a pod to automatic rescue after buying one at the Bank.
+- [ ] Fly to a Tech 4+ seller at 19,999 and 20,000 spendable credits.
+  Hold A through landing and through Review. Confirm only a fresh A buys
+  once. Verify lower-tech ports and ships with pods have no alert.
+- [ ] Snooze with B. Reboot and fly ten trips. Confirm Select then A
+  mutes only that career, the Bank still sells pods, and a ship trade
+  retains the pod. Test siblings after restoring a prior four-slot save.
+- [ ] Check the ejection, A/B skip, reduced motion and cold resume
+  after rescue. Confirm the replacement Flea and consumed pod. Compare
+  with an unprotected loss. Check the hardware for stale sprites.
 
 ## Flight School and landing messages
 

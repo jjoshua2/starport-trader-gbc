@@ -381,6 +381,13 @@ static uint8_t travel(STGame *g,uint8_t destination,uint8_t jump,uint8_t dismiss
     }
     st_lifetime_increment(g,ST_VOYAGES);
 #ifdef ST_ACHIEVEMENT_REVIEW
+    /* Match the voyage counter, including jumps. Rescue days and
+     * encounters do not consume extra flights. */
+    if(g->career_extension[ST_POD_TIP_BYTE] &&
+       g->career_extension[ST_POD_TIP_BYTE]<=ST_POD_SNOOZE)
+        --g->career_extension[ST_POD_TIP_BYTE];
+#endif
+#ifdef ST_ACHIEVEMENT_REVIEW
     if(g->frontier.charter)st_front_clock(g);
 #endif
     g->current=destination;st_game_mark_visited(g,destination);

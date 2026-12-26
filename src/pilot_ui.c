@@ -4,12 +4,15 @@
 #include <gbdk/console.h>
 #include <stdio.h>
 #include "pilot_ui.h"
+#include "pod_ui.h"
 #include "sram_gb.h"
 #include "frontier_ui.h"
 #include "port_ui.h"
 #include "flight_practice.h"
 #include "achievement_controller.h"
 #include "campaign.h"
+#include "cargo_quests.h"
+#include "encounter_game.h"
 #include "audio.h"
 
 uint8_t st_first_flight,st_offer_return,st_market_from_route;
@@ -59,6 +62,9 @@ uint8_t st_arrival_page(void) ST_MAIN_BANKED {
     uint8_t event;
     if(st_main_game.encounter.active)return PAGE_ENCOUNTER;
     if(st_main_game.encounter.arrival_pending || st_main_game.game_over)return PAGE_HUB;
+    if(st_main_enc_feedback==ST_ENC_OUTCOME_RESCUED ||
+       st_main_game.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN)
+        return st_pod_landing(1u);
     event=st_campaign_event(&st_main_game);
     switch(event){
     case ST_EVENT_MEDICINE_PICKUP: case ST_EVENT_ARTIFACT_PICKUP:
@@ -74,7 +80,9 @@ uint8_t st_arrival_page(void) ST_MAIN_BANKED {
         }
         break;
     }
-    return PAGE_HUB;
+    if(st_main_game.cargo_quests.notice || st_main_enc_feedback==ST_ENC_OUTCOME_ARRESTED)
+        return PAGE_HUB;
+    return st_pod_landing(0u);
 }
 
 /* The outer view owns Back. Average Prices never authorizes a purchase

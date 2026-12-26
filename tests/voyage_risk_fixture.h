@@ -162,6 +162,12 @@ static int st_test_voyage_risk_command(int argc,char **argv){
         if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
         return fwrite(&g,1,sizeof(g),stdout)==sizeof(g)?0:1;
     }
+    if(!strcmp(kind,"reminder")){
+        if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
+        printf("%u %lu %u\n",(unsigned)g.career_extension[ST_POD_TIP_BYTE],
+               (unsigned long)g.credits,(unsigned)g.services.escape_pod);
+        return 0;
+    }
     if(!strcmp(kind,"state") || !strncmp(kind,"travel-",7u)){
         if(fread(&g,1,sizeof(g),stdin)!=sizeof(g))return 1;
         if(!strcmp(kind,"state"))return st_test_voyage_state(&g);

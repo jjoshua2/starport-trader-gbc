@@ -42,9 +42,37 @@ static int st_test_offer_route(STGame *g,int full){
     return 0;
 }
 
+/* Choose the first quiet hop to an actual pod vendor (or a low-tech
+ * destination for the negative case). No live RAM or world edits. */
+static int st_test_pod_route(STGame *g,const char *kind){
+    STGame trial;
+    uint8_t world,origin,low=(uint8_t)!strcmp(kind,"pod-low");
+    uint32_t seed;
+    for(seed=1u;seed<=128u;seed++){
+        if(!st_game_new(g,seed,2u))continue;
+        g->credits=!strcmp(kind,"pod-below")?19999UL:20000UL;
+        g->services.escape_pod=(uint8_t)!strcmp(kind,"pod-ready");
+        if(!strcmp(kind,"pod-last"))g->career_extension[ST_POD_TIP_BYTE]=1u;
+        if(!strcmp(kind,"pod-wait"))g->career_extension[ST_POD_TIP_BYTE]=2u;
+        if(!strcmp(kind,"pod-muted"))g->career_extension[ST_POD_TIP_BYTE]=ST_POD_MUTED;
+        for(origin=0u;origin<ST_SYSTEMS;origin++){
+            g->current=origin;
+            world=st_map_next_target(g,origin,1u);
+            if(world==origin || (g->galaxy.systems[world].market.tech<4u)!=low)continue;
+            trial=*g;
+            st_game_mark_visited(&trial,origin);st_game_quotes(&trial);
+            if(st_game_travel(&trial,world)==ST_TRADE_OK && !trial.encounter.active &&
+               trial.current==world && !st_campaign_event(&trial) &&
+               trial.credits==g->credits)return 1;
+        }
+    }
+    return 0;
+}
+
 static int st_test_campaign_availability_setup(STGame *g,const char *kind){
     uint8_t event,world,i,blocked;
     uint32_t seed,price;
+    if(!strncmp(kind,"pod-",4u))return st_test_pod_route(g,kind);
     if(!strcmp(kind,"flight") || !strcmp(kind,"flight-full"))
         return st_test_offer_route(g,!strcmp(kind,"flight-full"));
     if(!st_game_new(g,83837UL,2u))return 0;

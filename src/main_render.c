@@ -29,6 +29,7 @@
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "frontier_ui.h"
 #include "pilot_ui.h"
+#include "pod_ui.h"
 #include "achievement_live.h"
 #endif
 #include "galaxy_render.h"
@@ -339,6 +340,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
     st_ui_colors_clear(direct_market && !st_main_market_profit);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!st_main_arrival_frames && st_main_page==PAGE_POD){
+        st_draw_pod();return;
+    }
+#endif
     /* A failed terminal checkpoint owns a neutral decision screen. Never
      * draw a victory panorama, personal-best divider or ordinary result
      * controls until the same pending ending is successfully committed. */

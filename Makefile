@@ -225,7 +225,7 @@ build/brief_%.c: scripts/build_briefings.py
 build/frontier_tiles.h: scripts/frontier_tiles.py scripts/frontier_gallery.py
 	@mkdir -p build
 	$(PYTHON) $<
-$(ROM): src/pilot_ui.c src/pilot_ui.h
+$(ROM): src/pilot_ui.c src/pilot_ui.h src/pod_ui.c src/pod_ui.h src/pod_tiles.h src/pod_rescue.c src/pod_rescue_tiles.h
 $(ROM): src/frontier.c src/frontier.h src/frontier_state.h src/frontier_ui.c src/frontier_draw.c src/frontier_ui.h src/frontier_art.c src/frontier_gallery.c build/frontier_tiles.h
 $(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c
 $(ROM): src/achievement_explore.c src/achievement_explore.h src/achievement_explore_gb.c

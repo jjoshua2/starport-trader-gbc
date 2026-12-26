@@ -58,6 +58,7 @@
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_controller.h"
 #include "pilot_ui.h"
+#include "pod_ui.h"
 #define st_game_purchase_ship_selected st_ach_live_ship
 #define st_game_buy_equipment st_ach_live_equip
 #define st_game_dump st_ach_live_dump
@@ -1277,8 +1278,8 @@ static void press_trade_and_travel(uint8_t key){
                     draw();return;
                 }
                 st_main_jump_mode=st_main_map_local=0u;
-                st_main_page=st_arrival_page();
                 st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+                st_main_page=st_arrival_page();
                 st_main_target=st_main_game.current;
                 /* Save the generated voyage/contact before player input. */
                 save_active();
@@ -1503,6 +1504,16 @@ static uint8_t port_exit_allowed(void){
     default:return 0u;
     }
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+static void pod_frame(uint8_t hit){
+    uint8_t update=st_pod_poll(hit);
+    if(update){
+        if(update==ST_POD_SAVE && !save_active())mark_dirty();
+        draw();
+        ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+    }
+}
+#endif
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
 #if defined(ST_ALWAYS_DOUBLE_SPEED) && defined(ST_FORCE_NORMAL_SPEED)
@@ -1589,6 +1600,11 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 st_main_page=PAGE_ENDING;draw();
                 ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
             }
+        }
+#endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+        else if(st_main_page==PAGE_POD){
+            pod_frame(hit);
         }
 #endif
         else if(st_main_page==PAGE_ENCOUNTER && st_main_enc_auto){

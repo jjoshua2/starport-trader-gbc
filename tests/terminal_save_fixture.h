@@ -137,7 +137,7 @@ static int st_test_terminal_command(int argc,char **argv){
         return st_test_terminal_state(ram);
     }
     moon=(uint8_t)(!strcmp(argv[1],"--terminal-moon") || !strcmp(argv[1],"--terminal-moon-ng"));
-    defeat=(uint8_t)!strcmp(argv[1],"--terminal-defeat");
+    defeat=(uint8_t)(!strcmp(argv[1],"--terminal-defeat") || !strcmp(argv[1],"--terminal-rescue"));
     bonus=(uint8_t)!strcmp(argv[1],"--terminal-moon-ng");
     if(!moon && !defeat && strcmp(argv[1],"--terminal-retirement"))return 1;
     st_scores_clear(&scores);
@@ -162,6 +162,7 @@ static int st_test_terminal_command(int argc,char **argv){
 #endif
     if(!st_career_copy_name(game.commander_name,bonus?"BONUS CAPTAIN":"TERMINAL CAPTAIN"))return 1;
     if((moon && !st_test_terminal_moon(&game)) || (defeat && !st_test_terminal_defeat(&game)))return 1;
+    if(!strcmp(argv[1],"--terminal-rescue"))game.services.escape_pod=1u;
     /* Keep two real valid copies before injecting the write fault. The
      * failed inactive copy may change; the newer committed copy may not. */
     for(i=0u;i<2u;i++){

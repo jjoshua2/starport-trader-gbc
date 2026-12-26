@@ -13,14 +13,25 @@ and the on-cartridge layout is unchanged.
 Select connects Buy and Average Prices in both directions. Purchases
 use local stock and prices. A new eligible quest appears on landing.
 B leaves it available in Port Report. Shops, hand-ins and blocked offers
-remain there. The Bank and defeat screen explain pods. The preflight
-reminder appears only with at least 20,000 credits in cash, no installed
-pod and no service fees to display. The 2,000-credit purchase price,
+remain there. The Bank and defeat screen explain pods. A landing card
+offers a pod only at eligible ports with at least 20,000 spendable credits.
+Quest offers and urgent arrivals take priority. B snoozes for ten
+successful voyages. Select then A silences this career's alert. Both
+use career extension byte 3, previously zero. Existing saves retain
+the same marker, game size, slot layout and CRC. A reviews the price
+and remaining cash before a separate A uses the Bank purchase routine.
+After rescue the game checkpoints before showing the ship breaking up
+and the capsule leaving the wreck. A/B skips it and reduced motion
+keeps the direct return to port. The 2,000-credit purchase price,
 automatic transfer on ship trades and one-use rescue remain unchanged.
 
 PyBoy checks cover both first-flight paths, changing skills, cold resume,
 cancelling a slot change, buying Water after comparing Japori, and flying
-to an antidote offer with and without room. Hardware checks are pending.
+to an antidote offer with and without room. Pod checks cover the credit
+threshold, vendor availability, held buttons, the tenth flight, mute,
+purchase, rescue, skipping and reduced motion. A separate PyBoy transfer
+test restored a full 32 KiB save from the previous PR #586 build and
+matched all four careers byte for byte. Hardware checks are pending.
 
 ## Flight School and landing messages
 
