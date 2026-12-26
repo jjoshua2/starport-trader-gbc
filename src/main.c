@@ -374,6 +374,7 @@ static void start_new(void){
      * restore normal speed before returning to interactive gameplay. */
     loading_speed(0u);
     draw();
+    if(st_main_page==PAGE_HUB)st_hub_launch_hint();
 }
 /* Do not touch the old career until the allocation and, if applicable,
  * replacement confirmations have both been accepted. */
@@ -527,7 +528,7 @@ static void press(uint8_t key){
      * static screens or checksum every bank just to move an arrow. */
     if(key==J_UP || key==J_DOWN){
         uint8_t old;
-        if(st_main_page==PAGE_HUB && st_main_enc_feedback==ST_ENC_OUTCOME_ADVANCED){
+        if(st_main_page==PAGE_HUB){
             old=st_main_menu_item;
             st_main_menu_item=key==J_UP?(st_main_menu_item?st_main_menu_item-1u:HUB_ITEMS-1u):(uint8_t)((st_main_menu_item+1u)%HUB_ITEMS);
             st_move_hub_cursor(old,st_main_menu_item);
@@ -872,7 +873,6 @@ static void press_flight(uint8_t key){
     }
     if(st_main_page==PAGE_HUB){
         if(key & J_B){enter_port_map(1u);draw();return;}
-        if(key & (J_UP|J_DOWN|J_A))st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
         if(key & J_UP)st_main_menu_item=st_main_menu_item?st_main_menu_item-1:HUB_ITEMS-1u;
         if(key & J_DOWN)st_main_menu_item=(uint8_t)((st_main_menu_item+1u)%HUB_ITEMS);
         if(key & (J_A|J_LEFT|J_RIGHT)){
@@ -1498,6 +1498,13 @@ void st_main_loop(void) ST_MAIN_BANKED {
             st_ach_result_notice_gb(&st_main_game,keys);
 #endif
         hit=st_ui_input(&ui_input,keys,repeat_mask());
+        /* Clear only the landed receipt. The same input still moves the
+         * cursor, opens a shortcut or starts the normal save gesture. */
+        if(st_hub_notice_frames && st_main_page==PAGE_HUB && !st_main_arrival_frames &&
+           (hit || !--st_hub_notice_frames)){
+            st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+            st_clear_hub_notice();
+        }
         port_start=ST_PORT_START_PASS;
         if(market_select_held || (!port_start_held && (hit&J_SELECT) && st_main_page==PAGE_MARKET && st_main_tab_sell))
             market_select=st_ui_market_select(&market_select_held,keys,hit,

@@ -36,7 +36,7 @@ from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 from emulator_interrupted_save import cartridge
-from emulator_defeat_test import screen_lines, read_hub_fuel, graphical_footer, encounter_confirmation
+from emulator_defeat_test import screen_lines, read_hub_fuel, graphical_footer, encounter_confirmation, wait_port_notice
 
 SAVE_SETTLE = 520
 OUT = Path("build/smoke")
@@ -538,7 +538,7 @@ def safe_handle(emulator, kind):
 
 def do_inspect(emulator):
     """Police inspect on a clean ship: the notice confirms it cleared."""
-    rows = select_option(emulator, "ALLOW INSPECTION")
+    rows = select_option(emulator, "ALLOW INSPECTION", notice="Inspection cleared")
     assert "Inspection cleared" in rows, rows
     shot(emulator, "enc-inspect.png")
     print("PASS: police inspection cleared", flush=True)
@@ -883,9 +883,8 @@ def confirm_warning(emulator, case):
     assert (action, True) in encounter_options(emulator) and cartridge(emulator) == before
     press(emulator, "a", 180)
     assert screen_lines(emulator) == rows and cartridge(emulator) == before
-    press(emulator, "a", SAVE_SETTLE)
-    rows = screen_lines(emulator)
-    assert result in rows, (case, rows)
+    press(emulator, "a", 8)
+    wait_port_notice(emulator, result)
     return expected
 
 

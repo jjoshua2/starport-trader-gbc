@@ -4,22 +4,22 @@
 #include <gb/gb.h>
 #include "hub_landscape.h"
 void st_port_1_draw(uint8_t accent) __banked;
-void st_port_1_restore(void) __banked;
+void st_port_1_restore(uint8_t notice_only) __banked;
 void st_port_1_focus(uint8_t item,uint8_t selected) __banked;
 void st_port_2_draw(uint8_t accent) __banked;
-void st_port_2_restore(void) __banked;
+void st_port_2_restore(uint8_t notice_only) __banked;
 void st_port_2_focus(uint8_t item,uint8_t selected) __banked;
 void st_port_3_draw(uint8_t accent) __banked;
-void st_port_3_restore(void) __banked;
+void st_port_3_restore(uint8_t notice_only) __banked;
 void st_port_3_focus(uint8_t item,uint8_t selected) __banked;
 void st_port_4_draw(uint8_t accent) __banked;
-void st_port_4_restore(void) __banked;
+void st_port_4_restore(uint8_t notice_only) __banked;
 void st_port_4_focus(uint8_t item,uint8_t selected) __banked;
 void st_port_5_draw(uint8_t accent) __banked;
-void st_port_5_restore(void) __banked;
+void st_port_5_restore(uint8_t notice_only) __banked;
 void st_port_5_focus(uint8_t item,uint8_t selected) __banked;
 void st_port_6_draw(uint8_t accent) __banked;
-void st_port_6_restore(void) __banked;
+void st_port_6_restore(uint8_t notice_only) __banked;
 void st_port_6_focus(uint8_t item,uint8_t selected) __banked;
 void st_regional_draw(uint8_t tech, uint8_t accent) __banked {
     switch(tech){
@@ -32,14 +32,14 @@ void st_regional_draw(uint8_t tech, uint8_t accent) __banked {
     default:break;
     }
 }
-void st_regional_restore(uint8_t tech) __banked {
+void st_regional_restore(uint8_t tech,uint8_t notice_only) __banked {
     switch(tech){
-    case 1u:st_port_1_restore();break;
-    case 2u:st_port_2_restore();break;
-    case 3u:st_port_3_restore();break;
-    case 4u:st_port_4_restore();break;
-    case 5u:st_port_5_restore();break;
-    case 6u:st_port_6_restore();break;
+    case 1u:st_port_1_restore(notice_only);break;
+    case 2u:st_port_2_restore(notice_only);break;
+    case 3u:st_port_3_restore(notice_only);break;
+    case 4u:st_port_4_restore(notice_only);break;
+    case 5u:st_port_5_restore(notice_only);break;
+    case 6u:st_port_6_restore(notice_only);break;
     default:break;
     }
 }

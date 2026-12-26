@@ -190,13 +190,18 @@ def check_terminal(rom, planner, rescue):
         rows = screen_lines(p)
         assert any(row.startswith("Your hull: 1/") for row in rows), rows
         probe = Probe(p)
-        probe.action("a", 240)
+        # Read the rescue message while it still overlays the port.
+        probe.action("a", 120 if rescue else 240)
         rows = screen_lines(p)
         if rescue:
             assert "Escape pod recovered" in rows and "Credits: 500" in rows, rows
             assert any(row.startswith("Flea ") for row in rows), rows
             assert probe.rescue_audible, ("missing rescue cue", probe.pulse)
             assert LOSS_NOISE not in probe.noise, "Rescue played final defeat noise"
+            for _ in range(120):
+                probe.tick()
+            assert "Escape pod recovered" not in screen_lines(p)
+            assert LOSS_NOISE not in probe.noise
         else:
             assert "SHIP DESTROYED" in rows, rows
             assert probe.loss_audible, ("missing defeat noise", probe.noise)

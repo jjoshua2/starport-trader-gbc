@@ -88,7 +88,18 @@ static void terminal_palettes(void){
  * still belong to the current port. Reinstall palettes and the full map.
  * The 72-block map transfer fits the existing guarded VBlank budget.
  * Never read VRAM to infer ownership, never retain dynamic game data. */
-void st_restore_terminal_landscape(void) __banked {
+void st_restore_terminal_landscape(uint8_t notice_only) __banked {
+    if(notice_only){
+        /* Restore from this port's ROM. Do not disturb the HUD, cursor,
+         * achievement banner, sprites or palettes during a timeout. */
+        const uint8_t offset=(ST_HUB_NOTICE_ROW-3u)*20u;
+        VBK_REG=VBK_TILES;
+        set_bkg_tiles(0u,ST_HUB_NOTICE_ROW,20u,1u,terminal_map+offset);
+        VBK_REG=VBK_ATTRIBUTES;
+        set_bkg_tiles(0u,ST_HUB_NOTICE_ROW,20u,1u,terminal_attrs+offset);
+        VBK_REG=VBK_TILES;
+        return;
+    }
     terminal_palettes();
     if(!(LCDC_REG&0x08u) &&
        terminal_dma_source(terminal_attrs_dma,36u) &&

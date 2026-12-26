@@ -157,17 +157,23 @@ def check(p, before, *, integrated=False, token_slot=None, capture=snap):
     press(p, "left")
     expect(p, "BUY MARKET")
     check_action_footer(p,"B: Back")
-    expect(p, "Left: Buy", "Right: Sell")
+    expect(p, "Sell all your Water.", "Right: Open Sell tab")
+    assert sum("Right:" in row for row in screen_lines(p)) == 1
+    press(p, "a")
+    expect(p, "BUY MARKET", "Water: 5/5 bays", "Credits: 2900")
     capture(p, "arrived-buy")
     press(p, "right")
-    expect(p, "SELL MARKET")
+    expect(p, "SELL MARKET", "Left: Open Buy tab", "Sell all your Water.", "Water: 5/5 bays")
     check_action_footer(p,"A: Quantity B: Back")
+    press(p, "left")
+    expect(p, "BUY MARKET", "Right: Open Sell tab")
+    press(p, "right")
     capture(p, "sell-market")
     press(p, "a")
     expect(p, "SELL WATER", "Quantity: 1/5", "Profit: +15 cr")
     check_action_footer(p,"A: Sell B: Cancel")
     press(p, "a")
-    expect(p, "SELL MARKET", "Credits: 2935", "Water: 4/5 bays")
+    expect(p, "SELL MARKET", "Credits: 2935", "Water: 4/5 bays", "Sell all your Water.")
     press(p, "a")
     press(p, "select")
     expect(p, "Quantity: 4/4", "Profit: +60 cr")
@@ -196,7 +202,7 @@ def check(p, before, *, integrated=False, token_slot=None, capture=snap):
     expect(p, "SHIPYARD EQUIPMENT", "Credits: 3035")
     press(p, "a")
     press(p, "a")
-    expect(p, "PRACTICE CONTACT")
+    expect(p, "PRACTICE CONTACT", "Win in 50 rounds.")
     check_action_footer(p,"A: Attack B: Retreat")
     press(p, "down")
     expect(p, "> Retreat")
@@ -207,17 +213,17 @@ def check(p, before, *, integrated=False, token_slot=None, capture=snap):
     assert drone not in (dock,water,route,laser)
     capture(p, "06-manual")
     press(p, "a")
-    expect(p, "AUTO PAUSED", "Round: 01")
+    expect(p, "AUTO PAUSED", "Round: 01/50", "Win at round 50.", "Select: Auto attack")
     check_action_footer(p,"A: Attack B: Retreat")
     expect(p, "A: One round only")
-    assert "New other key: Stop" not in screen_lines(p)
+    expect(p, "During auto attack", "Hold Right for Fast", "Let go for Medium")
     capture(p,"one-manual-round")
     press(p, "select", settle=8)
     # Observe actual revealed rounds, not a fixed screenshot delay.
     def current():
         field = screen_lines(p)[4]
-        assert field.startswith("Round: ") and len(field)==9 and field[-2:].isdigit(), field
-        return int(field[-2:])
+        assert field.startswith("Round: ") and field.endswith("/50") and len(field)==12, field
+        return int(field[7:9])
     def next_round():
         old = current()
         for frame in range(1, 61):
@@ -227,25 +233,17 @@ def check(p, before, *, integrated=False, token_slot=None, capture=snap):
                 return frame
         raise AssertionError("Practice round did not advance")
     p.tick(6)
-    expect(p, "AUTO ATTACK")
-    expect(p, "New other key: Stop", "No action on stop.")
+    expect(p, "AUTO ATTACK", "Speed: Medium", "Hold Right for Fast")
+    expect(p, "Any other button", "pauses auto attack.")
     check_action_footer(p,"B: Stop")
     p.button_press("right")
     next_round()
+    expect(p, "Speed: Fast", "Let go for Medium")
     fast = next_round()
     p.button_release("right")
     medium = next_round()
     assert 11 <= fast <= 18 and 25 <= medium <= 35, (fast, medium)
-    # Round digits are published before the status rows. An emulator
-    # frame may cut between those writes at either CPU speed. Preserve
-    # the measured reveal periods; require the matching flags to finish
-    # promptly, without allowing another round to substitute for this one.
-    revealed=current()
-    for _ in range(3):
-        if "Release: DONE" in screen_lines(p):break
-        p.tick(1,render=False)
-        assert current()==revealed, "Release status lagged into another round"
-    expect(p, "Boost: DONE", "Release: DONE")
+    expect(p, "Speed: Medium", "Hold Right for Fast")
     capture(p, "07-auto")
     # A new B edge while Right remains held wins over the speed override.
     p.button_press("right")
@@ -256,9 +254,18 @@ def check(p, before, *, integrated=False, token_slot=None, capture=snap):
     p.button_release("b")
     p.button_release("right")
     p.tick(120)
-    expect(p, "AUTO PAUSED", f"Round: {before_stop:02d}")
+    expect(p, "AUTO PAUSED", f"Round: {before_stop:02d}/50")
     capture(p, "08-paused")
-    press(p, "b")
+    # Other controller tests cover immediate retreat. Finish this run by
+    # attacking, with a real stop and restart partway through the exercise.
+    press(p, "select", settle=12)
+    p.button_press("right")
+    p.tick(50*14+60, render=False)
+    p.button_release("right")
+    p.tick(15)
+    expect(p, "FLIGHT DRILL 6/6", "Drone defeated!", "Round: 50/50")
+    assert attrs(p,5)==bytes([3])*20
+    capture(p, "drone-defeated")
     expect(p, "SAFE AT PORT", "Credits: 1035")
     expect(p, "Port: Tap Start to", "save a real career.", "Start: Save (sim)")
     if integrated:

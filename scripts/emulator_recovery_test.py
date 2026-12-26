@@ -95,7 +95,8 @@ def play_into_rescue(emulator):
                 return voyage
             if "SPACE ENCOUNTER" not in rows:
                 break
-            press(emulator, "b" if "PIRATE SHIP" in rows or "Hostile contact" in rows else "a")
+            # Sample the port before the temporary rescue message expires.
+            press(emulator, "b" if "PIRATE SHIP" in rows or "Hostile contact" in rows else "a", settle=120)
         else:
             raise AssertionError("Encounter never ended while testing rescue")
     return None  # Another deterministic fresh career may have hostile encounters.

@@ -556,6 +556,42 @@ void st_restore_hub_header(const STGame *g) ST_GAME_BANKED {
     terminal_hud(g,ST_HUB_RETAIN_EMPHASIS);
 }
 #endif
+/* Transient UI only. A held key from the encounter does not dismiss it. */
+#define HUB_NOTICE_FRAMES 180u
+uint8_t st_hub_notice_frames;
+static void restore_landscape(uint8_t notice_only){
+#ifdef ST_ALL_PORTS_PREVIEW
+    if(terminal_active>=3u)st_regional_restore(terminal_active-2u,notice_only);
+    else
+#endif
+#ifdef ST_FRONTIER_PREVIEW
+    if(terminal_active==2u)st_restore_frontier_landscape(notice_only);
+    else
+#endif
+    st_restore_terminal_landscape(notice_only);
+}
+void st_clear_hub_notice(void) ST_GAME_BANKED {
+    st_hub_notice_frames=0u;
+    if(terminal_active)restore_landscape(1u);
+    else fill_bkg_rect(0u,ST_HUB_NOTICE_ROW,20u,1u,0u);
+}
+void st_hub_launch_hint(void) ST_GAME_BANKED {
+    /* Only on the first landing of a new career. Reopening a menu on
+     * day zero must not replace a dismissed message with another one. */
+    if(!terminal_active || st_hub_notice_frames)return;
+    fill_bkg_rect_attributes(0u,ST_HUB_NOTICE_ROW,20u,1u,ST_UI_CAUTION);
+    hub_text_at(0u,ST_HUB_NOTICE_ROW,"L: Market  R: Galaxy",0u);
+    st_hub_notice_frames=HUB_NOTICE_FRAMES;
+}
+static void hub_notice(uint8_t feedback){
+    uint8_t width=st_draw_encounter_notice(feedback,ST_HUB_NOTICE_ROW);
+    st_hub_notice_frames=width?HUB_NOTICE_FRAMES:0u;
+    if(width && terminal_active){
+        /* Only the printed cells switch from scenery to console glyphs. */
+        fill_bkg_rect_attributes(0u,ST_HUB_NOTICE_ROW,width,1u,ST_UI_CAUTION);
+        VBK_REG=VBK_TILES;
+    }
+}
 /* Bank the hub renderer separately to leave room for new controller paths. */
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED {
     static const char *const names[]={"MARKET","NAVIGATOR","SHIPYARD","SERVICE","BANK","CAREER"};
@@ -573,31 +609,12 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         /* Controller grants retention only after an audited same-port
          * path preserving the bank-1 scenery and owned hull. Restore
          * complete maps and palettes; all other paths upload patterns. */
-        if(retained&ST_HUB_RETAIN_SCENE){
-#ifdef ST_ALL_PORTS_PREVIEW
-            if(terminal_active>=3u)st_regional_restore(terminal_active-2u);
-            else
-#endif
-#ifdef ST_FRONTIER_PREVIEW
-            if(terminal_active==2u)st_restore_frontier_landscape();
-            else
-#endif
-            st_restore_terminal_landscape();
-        }else st_draw_dock_view(g,7u);
+        if(retained&ST_HUB_RETAIN_SCENE)restore_landscape(0u);
+        else st_draw_dock_view(g,7u);
         ST_PROFILE_MARK(hub_scene);
         terminal_hud(g,retained);
         ST_PROFILE_MARK(hub_hud);
-        if(feedback!=ST_ENC_OUTCOME_ADVANCED && feedback!=ST_ENC_OUTCOME_STILL_FIGHTING){
-            fill_bkg_rect(0u,6u,20u,1u,0u);
-            fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
-            VBK_REG=VBK_TILES;
-        }
-        st_draw_encounter_notice(feedback,6u);
-        /* On launch day use the notice row, never cover encounter feedback. */
-        if(!g->days && feedback==ST_ENC_OUTCOME_ADVANCED){
-            fill_bkg_rect_attributes(0u,6u,20u,1u,ST_UI_CAUTION);
-            hub_text_at(0u,6u,"L: Market  R: Galaxy",0u);
-        }
+        hub_notice(feedback);
 #ifdef ST_ALL_PORTS_PREVIEW
         if(terminal_active>=3u)st_regional_focus(terminal_active-2u,selected,1u);
         else
@@ -616,7 +633,7 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
     gotoxy(0,3);printf("Credits: ");amount(g->credits);
     gotoxy(0,4);printf("Day %u Fuel %u/%u",(unsigned)g->days,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g));
     gotoxy(0,5);printf("%s %u/%u bays",g->ship_type==ST_SHIP_GRASSHOPPER?"Grasshop.":st_shiptypes[g->ship_type].name,(unsigned)st_game_hold(g),(unsigned)st_game_cargo_bays(g));
-    st_draw_encounter_notice(feedback,6u);
+    hub_notice(feedback);
     for(i=0u;i<sizeof(st_hub_rows);++i)
         hub_text(st_hub_rows[i],names[i],i==selected?2u:1u);
     hub_text(8u,"L:MKT R:MAP",0u);

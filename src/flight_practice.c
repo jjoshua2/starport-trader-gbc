@@ -24,9 +24,8 @@ static uint8_t award_status;
 enum { OFF, PORT_A, BUY, BUY_QTY, DEPART, MAP, WARP, PORT_B, SELL,
        SELL_QTY, SERVICE, EQUIP, FIT, COMBAT, AUTO_READY, AUTO_RUN,
        SAVE, DONE };
-enum { BOOST_SEEN=1u, RELEASE_SEEN=2u };
 /* Eleven bytes of transient state; deliberately not a saved career. */
-static uint8_t stage,choice,quantity,cargo,fuel,hull,rounds,flags,started;
+static uint8_t stage,choice,quantity,cargo,fuel,hull,rounds,fast,started;
 static uint16_t credits;
 #if defined(ST_ACHIEVEMENT_SAVE_LAB) || defined(ST_ACHIEVEMENT_LAB)
 static uint8_t completed;
@@ -41,6 +40,7 @@ static const palette_color_t practice_palette[4]={
 #define FULL_FUEL 14u
 #define FULL_HULL 100u
 #define LASER_PRICE 2000u
+#define DRONE_ROUNDS 50u
 
 void st_practice_begin(void) __banked {
 #if defined(ST_ACHIEVEMENT_SAVE_LAB) || defined(ST_ACHIEVEMENT_LAB)
@@ -50,7 +50,7 @@ void st_practice_begin(void) __banked {
     award_status=ST_ACH_TRAINING_FAILED;
 #endif
     stage=PORT_A;choice=0u;quantity=1u;cargo=0u;fuel=10u;hull=100u;
-    credits=3000u;rounds=flags=started=0u;
+    credits=3000u;rounds=fast=started=0u;
 }
 void st_practice_end(void) __banked {stage=OFF;}
 uint8_t st_practice_active(void) __banked {return stage!=OFF;}
@@ -97,9 +97,24 @@ static void auto_round(void){
     putchar('0'+rounds/10u);
     putchar('0'+rounds%10u);
 }
-static void auto_status(void){
-    line(10u,flags&BOOST_SEEN?"Boost: DONE":"Boost: TRY ");
-    line(11u,flags&RELEASE_SEEN?"Release: DONE":"Release: TRY ");
+static void round_progress(void){
+    gotoxy(0,4);printf("Round: 00/%u",(unsigned)DRONE_ROUNDS);
+    auto_round();
+}
+/* Hold and release are speed controls, not objectives. Show the current
+ * speed and the opposite gesture, even between revealed rounds. */
+static void auto_speed(void){
+    line(7u,fast?"Speed: Fast  ":"Speed: Medium");
+    line(8u,fast?"Let go for Medium  ":"Hold Right for Fast");
+}
+static uint8_t attack_round(void){
+    if(++rounds==DRONE_ROUNDS){
+        st_audio_play(ST_AUDIO_WIN);
+        return move_to(SAVE);
+    }
+    st_audio_play(ST_AUDIO_COMBAT);
+    auto_round();
+    return 1u;
 }
 uint8_t st_practice_draw(void) __banked {
     uint8_t title,a=ST_CTL_NONE,b=ST_CTL_EXIT;
@@ -195,10 +210,14 @@ uint8_t st_practice_draw(void) __banked {
         line(8u,choice?"> Water       35 cr":"  Water       40 cr");
         st_practice_panel(ART_WATER,6u);
         line(10u,"Paid: 20 cr/unit");
-        line(12u,"Left: Buy");
-        line(13u,"Right: Sell");
-        if(choice)a=ST_CTL_QUANTITY;
-        else line(14u,"Right: Sell first");
+        line(12u,"Sell all your Water.");
+        if(choice){
+            line(14u,"Left: Open Buy tab");
+            a=ST_CTL_QUANTITY;
+        }else{
+            line(14u,"Right: Open Sell tab");
+            st_ui_color_row(14u,ST_UI_INFO);
+        }
         b=ST_CTL_BACK;
         break;
     case SERVICE:
@@ -246,6 +265,7 @@ uint8_t st_practice_draw(void) __banked {
         gotoxy(0,9);printf("%c Retreat",choice?'>':' ');
         line(10u,"Up/Down: Action");
         st_ui_color_row(8u+choice,ST_UI_INFO);
+        gotoxy(0,12);printf("Win in %u rounds.",(unsigned)DRONE_ROUNDS);
         line(14u,"No real damage.");
         line(15u,"Auto enabled here.");
         line(16u,"Select: Auto attack");
@@ -254,23 +274,33 @@ uint8_t st_practice_draw(void) __banked {
     case AUTO_READY: case AUTO_RUN:
         st_practice_panel(ART_DRONE,15u);
         line(2u,stage==AUTO_RUN?"AUTO ATTACK":"AUTO PAUSED");
-        line(4u,"Round: 00");auto_round();auto_status();
-        line(6u,"Hold Right: Fast");
-        line(7u,"Release: Medium");
+        round_progress();
+        gotoxy(0,5);printf("Win at round %u.",(unsigned)DRONE_ROUNDS);
         if(stage==AUTO_RUN){
-            line(8u,"New other key: Stop");
-            line(9u,"No action on stop.");
+            auto_speed();
+            st_ui_color_row(7u,ST_UI_INFO);
+            line(11u,"Any other button");
+            line(12u,"pauses auto attack.");
             b=ST_CTL_STOP;
-        }
-        else{
-            line(13u,"Select: Auto attack");
-            line(14u,"A: One round only");
+        }else{
+            line(7u,"A: One round only");
+            line(8u,"Select: Auto attack");
+            st_ui_color_row(8u,ST_UI_INFO);
+            line(9u,"Retreat ends combat.");
+            line(11u,"During auto attack");
+            line(12u,"Hold Right for Fast");
+            line(13u,"Let go for Medium");
             a=ST_CTL_ATTACK;b=ST_CTL_RETREAT;
         }
         st_ui_color_row(2u,stage==AUTO_RUN?ST_UI_INFO:ST_UI_CAUTION);
         break;
     case SAVE:
         line(2u,"SAFE AT PORT");cash_line();
+        if(rounds==DRONE_ROUNDS){
+            line(5u,"Drone defeated!");
+            gotoxy(0,6);printf("Round: %u/%u",(unsigned)rounds,(unsigned)DRONE_ROUNDS);
+            st_ui_color_row(5u,ST_UI_GOOD);
+        }
         line(7u,"Port: Tap Start to");
         line(8u,"save a real career.");
 #ifdef ST_ACHIEVEMENT_REVIEW
@@ -326,19 +356,13 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
          * No speculative result exists: publish only a scripted counter. */
         if(hit & (uint8_t)~J_RIGHT){st_audio_play(ST_AUDIO_CANCEL);return move_to(AUTO_READY);}
         if(keys & (uint8_t)~J_RIGHT)return 1u;
+        if(fast!=(keys&J_RIGHT)){fast=keys&J_RIGHT;auto_speed();}
         if((uint8_t)((uint8_t)sys_time-started)<((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:30u))return 1u;
         keys=joypad();
         if(keys & (uint8_t)~J_RIGHT)return move_to(AUTO_READY);
         if((uint8_t)((uint8_t)sys_time-started)<((keys&J_RIGHT)?ST_AUTO_FAST_FRAMES:30u))return 1u;
-        if(rounds>=99u)return move_to(AUTO_READY);
-        ++rounds;started=(uint8_t)sys_time;
-        st_audio_play(ST_AUDIO_COMBAT);
-        limit=flags;
-        if(keys&J_RIGHT)flags|=BOOST_SEEN;
-        else if(flags&BOOST_SEEN)flags|=RELEASE_SEEN;
-        auto_round();
-        if(limit!=flags)auto_status();
-        return 1u;
+        started=(uint8_t)sys_time;
+        return attack_round();
     }
     if(!hit)return 1u;
     if(hit&J_B)st_audio_play(ST_AUDIO_CANCEL);
@@ -406,11 +430,12 @@ uint8_t st_practice_poll(uint8_t keys,uint8_t hit) __banked {
             if(choice)return move_to(SAVE);
             rounds=1u;return move_to(AUTO_READY);
         }
-        if(hit&J_SELECT){rounds=1u;started=(uint8_t)sys_time;st_audio_play(ST_AUDIO_COMBAT);return move_to(AUTO_RUN);}
+        if(hit&J_SELECT){rounds=1u;fast=keys&J_RIGHT;started=(uint8_t)sys_time;st_audio_play(ST_AUDIO_COMBAT);return move_to(AUTO_RUN);}
         if(hit&(J_UP|J_DOWN)){choice^=1u;return 2u;}break;
     case AUTO_READY:
-        if(hit&J_SELECT){started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
-        if(hit&J_A){if(rounds<99u){++rounds;st_audio_play(ST_AUDIO_COMBAT);}auto_round();}break;
+        if(hit&J_SELECT){fast=keys&J_RIGHT;started=(uint8_t)sys_time;return move_to(AUTO_RUN);}
+        if(hit&J_A)return attack_round();
+        break;
     case SAVE:if(hit&J_START){st_audio_play(ST_AUDIO_SAVE);return move_to(DONE);}break;
     case DONE:
         if(hit&J_A){
