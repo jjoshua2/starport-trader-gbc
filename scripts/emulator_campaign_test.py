@@ -14,6 +14,7 @@ from emulator_menu_clear_latency import planes, pixels
 from profile_startup import symbols
 from generate_encounter_tiles import SPECIALS
 from emulator_defeat_test import quest_page_summary, graphical_footer
+from emulator_defeat_test import wait_port_notice
 
 
 def check_final_flight(rom, planner, out):
@@ -594,8 +595,8 @@ def check_tonic(build_rom, planner, out):
             emulator.screen.image.save(out / ("tonic-" + variant + ".png"))
             press(emulator, "down")
             assert "> DRINK TONIC" in screen_lines(emulator), screen_lines(emulator)
-            press(emulator, "a", settle=1200)
-            assert message in screen_lines(emulator), screen_lines(emulator)
+            press(emulator, "a", settle=8)
+            wait_port_notice(emulator, message)
             emulator.stop()
             emulator = boot(rom)
             press(emulator, "a", settle=1200)
@@ -648,8 +649,8 @@ def check_rare(build_rom, planner, out):
                 assert screen_lines(emulator) == contact and cartridge(emulator) == before
                 press(emulator, "a")
                 assert screen_lines(emulator) == rows
-                press(emulator, "a", settle=1200)
-                assert "Cargo confiscated" in screen_lines(emulator), screen_lines(emulator)
+                press(emulator, "a", settle=8)
+                wait_port_notice(emulator, "Cargo confiscated")
             assert "SPACE ENCOUNTER" not in screen_lines(emulator), screen_lines(emulator)
             emulator.stop()
             emulator = boot(rom)

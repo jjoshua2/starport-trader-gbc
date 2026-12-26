@@ -135,8 +135,14 @@ static void draw_notice(const char *notice,uint8_t feedback,uint8_t row){
         printf("Bounty +%u cr",(unsigned)last_bounty);
     else printf("%s",notice);
 }
-void st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED {
-    draw_notice(encounter_notice(feedback),feedback,row);
+uint8_t st_draw_encounter_notice(uint8_t feedback,uint8_t row) ST_GAME_BANKED {
+    const char *notice=encounter_notice(feedback);
+    uint8_t width;
+    if(!notice)return 0u;
+    draw_notice(notice,feedback,row);
+    /* Includes the actual digits of a bounty. A full line wraps to x=0. */
+    width=posx();
+    return width?width:20u;
 }
 /* Full and cursor-only draws share the lower action area. No state
  * transition, sprite/palette reload or RNG draw when browsing. */

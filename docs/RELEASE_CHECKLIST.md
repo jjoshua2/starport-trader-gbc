@@ -6,6 +6,20 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## Flight School and landing messages
+
+- [ ] On the Chromatic, buy several units of Water in practice. Open Sell
+  with Right, make a partial sale and sell the rest. Check that changing
+  tabs alone leaves cargo and credits untouched.
+- [ ] Win at round 50 with A and with Select. Hold and release Right,
+  stop with B and resume. Check the win message and use Start to finish.
+  Replay and retreat early. Verify the same save lesson appears without
+  a victory message.
+- [ ] Escape to port. Check that the sky beside the message remains
+  intact and the whole scene returns after about three seconds. Repeat
+  and open the report immediately with Select. Return with B and check
+  that the old result stays gone. Repeat with Reduced Motion.
+
 ## Route and menu motion (#574, #577–579)
 
 - [ ] On the Chromatic, follow a short and a long route on both charts.

@@ -1,6 +1,23 @@
-# Starport Trader development status — December 15, 2026
+# Starport Trader development status — December 26, 2026
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
+
+## Flight School and landing messages
+
+At the second practice port, Right opens the Sell tab. Press A to choose
+the quantity and A again to confirm. Selling the last unit of Water
+advances the drill. A partial sale leaves the remaining cargo visible.
+
+The training drone falls on round 50. A fires once. Select starts or
+resumes auto attack. Hold Right for Fast and let go for Medium. Any
+other new button press stops auto attack. A win or a retreat goes to
+the simulated save lesson. The speed controls are optional. Real fights
+still use the normal combat rules.
+
+Landed encounter messages cover only the letters they need. After about
+three seconds, or on the next button press, the port restores the scenery
+and its colors from ROM. The button still performs its usual action.
+In-flight results remain visible while the player decides what to do.
 
 ## Route and menu motion (#574, #577–579)
 

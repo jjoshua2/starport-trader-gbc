@@ -26,27 +26,56 @@ static void tap(STAchievementState *s,uint8_t key){input(s,key,key);input(s,0u,0
 void test_flight_school(void){
     STAchievementState s={0},other={0},prior;
     STGame real,copy;
-    unsigned i;
+    unsigned i,n;
     assert(st_game_new(&real,93099u,2u));copy=real;
     st_practice_begin();tap(&s,J_START);tap(&s,J_B);
     assert(!st_practice_active() && !st_ach_has(s.profile,ST_ACH_FLIGHT_SCHOOL));
     st_practice_begin();tap(&s,J_LEFT);tap(&s,J_A);tap(&s,J_B);tap(&s,J_B);tap(&s,J_B);
     assert(!st_practice_active() && !st_ach_has(s.profile,ST_ACH_FLIGHT_SCHOOL));
-    for(i=0u;i<2u;i++){
+    for(i=0u;i<5u;i++){
         st_practice_begin();
         tap(&s,J_A);tap(&s,J_A);tap(&s,J_A);assert(stage==DEPART);
         tap(&s,J_A);tap(&s,J_A);tap(&s,J_A);assert(stage==PORT_B);
-        tap(&s,J_A);tap(&s,J_RIGHT);tap(&s,J_A);tap(&s,J_A);assert(stage==SERVICE);
+        tap(&s,J_A);tap(&s,J_A);assert(stage==SELL && !choice && cargo==1u);
+        tap(&s,J_RIGHT);assert(stage==SELL && choice && cargo==1u);
+        tap(&s,J_A);tap(&s,J_A);assert(stage==SERVICE);
         tap(&s,J_A);tap(&s,J_A);assert(stage==EQUIP);
         tap(&s,J_A);tap(&s,J_A);assert(stage==COMBAT);
         if(i==0u){
             tap(&s,J_SELECT);assert(stage==AUTO_RUN);
             sys_time+=ST_AUTO_FAST_FRAMES;input(&s,J_RIGHT,J_RIGHT);
+            assert(fast && rounds==2u);
             sys_time+=30u;input(&s,0u,0u);
-            assert((flags&(BOOST_SEEN|RELEASE_SEEN))==(BOOST_SEEN|RELEASE_SEEN));
+            assert(!fast && rounds==3u);
             tap(&s,J_B);assert(stage==AUTO_READY);
         }
-        tap(&s,J_B);assert(stage==SAVE);
+        prior=s;
+        if(i<2u){
+            tap(&s,J_B);assert(stage==SAVE && rounds<50u);
+        }else{
+            /* Single steps, uninterrupted Medium, and a Fast run stopped
+             * on the last frame. No speed gesture is needed to win. */
+            uint8_t held=i==4u?J_RIGHT:0u;
+            tap(&s,i==2u?J_A:J_SELECT);
+            for(n=1u;n<50u;n++){
+                assert(rounds==n && stage==(i==2u?AUTO_READY:AUTO_RUN));
+                if(i==2u)tap(&s,J_A);
+                else{
+                    sys_time+=held?ST_AUTO_FAST_FRAMES:30u;
+                    if(i==4u && n==49u){
+                        input(&s,J_RIGHT|J_B,J_B);
+                        assert(stage==AUTO_READY && rounds==49u);
+                        tap(&s,J_SELECT);
+                        sys_time+=ST_AUTO_FAST_FRAMES;
+                    }
+                    input(&s,held,0u);
+                }
+            }
+            assert(stage==SAVE && rounds==50u && st_practice_draw());
+            sys_time+=120u;input(&s,held,0u);tap(&s,J_A);
+            assert(stage==SAVE && rounds==50u);
+        }
+        assert(st_ach_equal(&s,&prior));
         if(!i)assert(!st_ach_has(s.profile,ST_ACH_FLIGHT_SCHOOL));
         tap(&s,J_START);assert(stage==DONE && st_ach_has(s.profile,ST_ACH_FLIGHT_SCHOOL));
         assert(!st_ach_has(s.career,ST_ACH_FLIGHT_SCHOOL));

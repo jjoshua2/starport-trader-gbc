@@ -959,6 +959,30 @@ def screen_lines(emulator):
 
 HUB_FOOTERS=("START:SAVE SEL:INFO","SELECT: PORT INFO")
 
+def check_port_notice(p, text=""):
+    """Match the actual message and the untouched sky against this port's ROM art."""
+    at = 0x9800 + 6 * 32
+    scene, attrs = terminal_scene_data(p)[:2]
+    tiles = bytes(ord(c) - 32 for c in text) + bytes(scene[60+len(text):80])
+    inks = bytes([4]) * len(text) + bytes(attrs[60+len(text):80])
+    assert bytes(p.memory[0, at:at+20]) == tiles, (text, screen_lines(p))
+    assert bytes(p.memory[1, at:at+20]) == inks, (text, screen_lines(p))
+
+
+def wait_port_notice(p, text):
+    """Wait for the committed landing, without sleeping through its short message."""
+    for _ in range(150):
+        p.tick(4)
+        if read_console_span(p, 6, width=len(text)) == text:
+            p.tick(4)
+            rows = screen_lines(p)
+            if rows[17] in HUB_FOOTERS and rows[6] == text:
+                if rows[17] == "SELECT: PORT INFO":
+                    check_port_notice(p, text)
+                return rows
+    raise AssertionError((text, screen_lines(p)))
+
+
 def read_hub_fuel(p):
     """Exact fuel stays on Service, not a manufactured numeric hub row."""
     rows=screen_lines(p)

@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, open_hub_option, title_state, glyph_address, read_console_span
+from emulator_defeat_test import check_port_notice, wait_port_notice
 from emulator_interrupted_save import select_bank, BANK, bank, capture, cartridge, stride, newest
 from emulator_achievement_integrated import port_notice, visible_map
 from achievement_screen import achievement_rows
@@ -352,9 +353,15 @@ def smuggler(source, fixture):
             press(p,'b')
             expect(p,'Inspection requested')
             assert cartridge(p)==before
-            press(p,'a');press(p,'a',settle=600)
-            assert read_console_span(p,6).strip()=='Inspection cleared',screen_lines(p)
+            press(p,'a');press(p,'a',settle=8)
+            wait_port_notice(p,'Inspection cleared')
             assert cartridge(p)!=before
+            # A shortcut during the notice still acts on its first press.
+            press(p,'select',settle=40)
+            expect(p,'PORT REPORT')
+            press(p,'b',settle=40)
+            expect(p,'SELECT: PORT INFO')
+            check_port_notice(p)
         finally:
             p.stop(save=False)
 
@@ -537,10 +544,11 @@ def combat_notices(source, fixture):
                 assert not port_notice(p), 'pending award covered combat'
             assert cartridge(p)==before
             p.button_press('b')
-            p.tick(360)
+            wait_port_notice(p,'Escaped')
             assert not port_notice(p)
-            assert read_console_span(p,6).strip()=='Escaped',screen_lines(p)
             assert newest(bank(p,1),size)==(1-prev,seq+1)
+            landed=cartridge(p)
+            snap(p,'escaped')
             lower=visible_map(p,3,18)
             p.button_release('b')
             for _ in range(100):
@@ -552,8 +560,15 @@ def combat_notices(source, fixture):
             assert read_console_span(p,2).strip()=='Close Call',screen_lines(p)
             assert visible_map(p,3,18)==lower
             snap(p,'combat-grouped')
-            p.tick(720)
+            # The encounter receipt expires independently of the award
+            # above it. Both the map and attributes must be restored.
+            p.tick(165)
+            check_port_notice(p)
+            assert cartridge(p)==landed
+            p.tick(555)
             assert not port_notice(p)
+            check_port_notice(p)
+            snap(p,'escaped-restored')
             saved=cartridge(p)
             assert newest(bank(p,1),size)==(prev,seq+2)
             assert saved[:BANK]==before[:BANK] and saved[2*BANK:]==before[2*BANK:]

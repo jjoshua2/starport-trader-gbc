@@ -18,7 +18,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from emulator_clock_policy import EXPECT_FAST, assert_speed
-from emulator_defeat_test import (font_preview_data, glyph_address,
+from emulator_defeat_test import (check_port_notice, font_preview_data, glyph_address,
                                  graphical_footer, read_console_span, screen_lines)
 from emulator_encounter_actions import boot, press
 from emulator_interrupted_save import cartridge, newest, stride
@@ -37,20 +37,23 @@ AUTOMATIC += ["auto-fast-paid-wreck", "auto-slow-paid-wreck"]
 CASES = MANUAL + AUTOMATIC
 
 
-def exact_notice(p, text, row):
+def exact_notice(p, text, row, compact=False):
     """Check all 20 cells, canonical glyphs and every native RGB text pixel."""
     assert len(text) <= 20
     p.tick(1, render=True)
-    cells = bytes(ord(ch) - 32 for ch in text.ljust(20))
+    width = len(text) if compact else 20
+    if compact:
+        check_port_notice(p, text)
+    cells = bytes(ord(ch) - 32 for ch in text.ljust(width))
     at = 0x9800 + row * 32
-    assert bytes(p.memory[0, at:at + 20]) == cells, (text, row, screen_lines(p))
-    assert bytes(p.memory[1, at:at + 20]) == bytes([4]) * 20
+    assert bytes(p.memory[0, at:at + width]) == cells, (text, row, screen_lines(p))
+    assert bytes(p.memory[1, at:at + width]) == bytes([4]) * width
     assert not p.memory[0xff4f] & 1
     body, _ = font_preview_data()
     picture = p.screen.image.convert("RGB")
-    colors = picture.crop((0, row * 8, 160, (row + 1) * 8)).getcolors()
+    colors = picture.crop((0, row * 8, width * 8, (row + 1) * 8)).getcolors()
     assert len(colors) == 2, (text, colors)
-    bg = picture.getpixel((159, row * 8))
+    bg = min((rgb for _, rgb in colors), key=luminance)
     fg = max((rgb for _, rgb in colors), key=luminance)
     contrast = (luminance(fg) + .05) / (luminance(bg) + .05)
     assert contrast >= 4.5, (text, contrast)
@@ -214,8 +217,9 @@ class Check:
                         assert period <= interval <= period + 1, (label, "reveal cadence", interval, period)
                 text = f"Bounty +{paid} cr" if paid and not baseline else "Opponent defeated"
                 row = 12 if end["active"] else 6
+                compact = not end["active"] and not baseline
                 wait(lambda: value("st_main_enc_feedback") == 3 and
-                     read_console_span(p, row).rstrip() == text)
+                     read_console_span(p, row, width=len(text)) == text)
                 p.tick(30 * self.scale, render=False)
                 assert not value("st_main_enc_auto") and not value("st_main_enc_confirm")
                 assert value("st_main_enc_last_action") == 2
@@ -226,19 +230,26 @@ class Check:
                     assert cartridge(p) == payload, (label, "unresolved voyage was saved")
                 else:
                     assert cartridge(p) != payload and self.command("game", cartridge(p)[:8192]) == final
-                contrast = exact_notice(p, text, row)
+                contrast = exact_notice(p, text, row, compact)
                 if not paid:
                     no_notice()
                 shot("result")
                 after = cartridge(p)
                 # Idle feedback never consumes a confirmation or writes SRAM.
-                p.tick(180 * self.scale, render=False)
+                if compact:
+                    p.tick(65, render=False)
+                    check_port_notice(p, text)
+                    wait(lambda: value("st_main_enc_feedback") == 1, budget=180)
+                    p.tick(3, render=False)
+                    check_port_notice(p)
+                    shot("restored")
+                else:
+                    p.tick(180 * self.scale, render=False)
+                    assert read_console_span(p, row).rstrip() == text
                 assert game() == final and cartridge(p) == after
-                assert read_console_span(p, row).rstrip() == text
                 # A newly earned integrated achievement may acknowledge its
                 # own existing port toast after 180 displayed frames, using
-                # the ordinary deferred save. The bounty row stays readable
-                # throughout; settle those known profile-only publications
+                # the ordinary deferred save. Settle those profile updates
                 # before testing a cold resume and complete SRAM equality.
                 acknowledgments = 0
                 if not end["active"]:
@@ -248,7 +259,10 @@ class Check:
                     assert 0 <= acknowledgments <= (2 if "st_ach_live_encounter" in names else 0)
                     assert game() == final and self.command("game", settled[:8192]) == final
                     assert settled[8192:] == payload[8192:]
-                    assert read_console_span(p, row).rstrip() == text
+                    if compact:
+                        check_port_notice(p)
+                    else:
+                        assert read_console_span(p, row).rstrip() == text
                     p.tick(180 * self.scale, render=False)
                     assert cartridge(p) == settled and game() == final
                     after = settled
