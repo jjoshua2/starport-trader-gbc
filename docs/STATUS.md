@@ -17,6 +17,8 @@ still use the normal combat rules.
 Landed encounter messages cover only the letters they need. After about
 three seconds, or on the next button press, the port restores the scenery
 and its colors from ROM. The button still performs its usual action.
+The Market and Galaxy shortcut hint appears once at the start of a new
+career and clears the same way.
 In-flight results remain visible while the player decides what to do.
 
 ## Route and menu motion (#574, #577–579)

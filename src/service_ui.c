@@ -575,6 +575,14 @@ void st_clear_hub_notice(void) ST_GAME_BANKED {
     if(terminal_active)restore_landscape(1u);
     else fill_bkg_rect(0u,ST_HUB_NOTICE_ROW,20u,1u,0u);
 }
+void st_hub_launch_hint(void) ST_GAME_BANKED {
+    /* Only on the first landing of a new career. Reopening a menu on
+     * day zero must not replace a dismissed message with another one. */
+    if(!terminal_active || st_hub_notice_frames)return;
+    fill_bkg_rect_attributes(0u,ST_HUB_NOTICE_ROW,20u,1u,ST_UI_CAUTION);
+    hub_text_at(0u,ST_HUB_NOTICE_ROW,"L: Market  R: Galaxy",0u);
+    st_hub_notice_frames=HUB_NOTICE_FRAMES;
+}
 static void hub_notice(uint8_t feedback){
     uint8_t width=st_draw_encounter_notice(feedback,ST_HUB_NOTICE_ROW);
     st_hub_notice_frames=width?HUB_NOTICE_FRAMES:0u;
@@ -607,11 +615,6 @@ void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retai
         terminal_hud(g,retained);
         ST_PROFILE_MARK(hub_hud);
         hub_notice(feedback);
-        /* On launch day use the notice row, never cover encounter feedback. */
-        if(!g->days && feedback==ST_ENC_OUTCOME_ADVANCED){
-            fill_bkg_rect_attributes(0u,ST_HUB_NOTICE_ROW,20u,1u,ST_UI_CAUTION);
-            hub_text_at(0u,ST_HUB_NOTICE_ROW,"L: Market  R: Galaxy",0u);
-        }
 #ifdef ST_ALL_PORTS_PREVIEW
         if(terminal_active>=3u)st_regional_focus(terminal_active-2u,selected,1u);
         else

@@ -969,9 +969,9 @@ def check_port_notice(p, text=""):
     assert bytes(p.memory[1, at:at+20]) == inks, (text, screen_lines(p))
 
 
-def wait_port_notice(p, text):
+def wait_port_notice(p, text, budget=600):
     """Wait for the committed landing, without sleeping through its short message."""
-    for _ in range(150):
+    for _ in range(0, budget, 4):
         p.tick(4)
         if read_console_span(p, 6, width=len(text)) == text:
             p.tick(4)

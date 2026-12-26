@@ -8,6 +8,7 @@ static const uint8_t st_hub_rows[]={7u,9u,11u,12u,13u,15u};
 #define ST_HUB_RETAIN_EMPHASIS 2u
 void st_draw_hub(const STGame *g,uint8_t selected,uint8_t feedback,uint8_t retained) ST_GAME_BANKED;
 extern uint8_t st_hub_notice_frames;
+void st_hub_launch_hint(void) ST_GAME_BANKED;
 void st_clear_hub_notice(void) ST_GAME_BANKED;
 #ifdef ST_ACHIEVEMENT_REVIEW
 /* Restore only the full terminal's three status rows after a notice. */

@@ -374,6 +374,7 @@ static void start_new(void){
      * restore normal speed before returning to interactive gameplay. */
     loading_speed(0u);
     draw();
+    if(st_main_page==PAGE_HUB)st_hub_launch_hint();
 }
 /* Do not touch the old career until the allocation and, if applicable,
  * replacement confirmations have both been accepted. */

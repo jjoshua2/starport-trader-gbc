@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from emulator_defeat_test import boot, press, screen_lines, open_title_menu, graphical_footer, title_state
+from emulator_defeat_test import check_port_notice, wait_port_notice
 from emulator_interrupted_save import select_bank, bank, cartridge, stride, newest
 
 OUT = Path("build/frontier")
@@ -517,16 +518,21 @@ def first_career(rom):
         press(p, "up")
         rows = screen_lines(p)
         assert any(">ENGINEER:" in row for row in rows), rows
-        press(p, "a", 1400)
+        press(p, "a", 8)
+        wait_port_notice(p, "L: Market  R: Galaxy", budget=1400)
         assert "Credits: 1000" in screen_lines(p), screen_lines(p)
         p.tick(1, True)
         assert "L: Market  R: Galaxy" in screen_lines(p)
         p.screen.image.save(OUT / "dock-keys.png")
+        p.tick(230)
+        check_port_notice(p)
         for key, label in (("left", "MARKET"), ("b", "PORT INFO"), ("right", "GALAXY MAP"),
                            ("b", "PORT INFO"), ("select", "PORT REPORT"), ("up", "Select: Combat"),
                            ("select", "COMBAT OPTIONS")):
             press(p, key, 145)
             assert label in " ".join(screen_lines(p)), screen_lines(p)
+            if label=="PORT INFO":
+                check_port_notice(p)
         print("PASS fresh profile starts Classic with 20 points and no selectable charter")
     finally:
         p.stop(save=False)
