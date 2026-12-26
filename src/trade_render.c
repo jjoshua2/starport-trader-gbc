@@ -240,7 +240,7 @@ static void market_heading(uint8_t *packet,uint8_t selling,uint32_t credits){
 }
 static void market_hint(uint8_t selling){
     uint8_t row[ST_TEXT_COLUMNS]={0};
-    st_text_append(row,0u,selling?"SEL:Dump Hold:Profit":"LEFT/RIGHT Buy/Sell");
+    st_text_append(row,0u,selling?"SEL:Dump Hold:Profit":ST_MARKET_BUY_HINT);
     set_bkg_tiles(0u,15u,ST_TEXT_COLUMNS,1u,row);
 }
 #endif

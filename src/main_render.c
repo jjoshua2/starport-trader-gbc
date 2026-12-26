@@ -28,6 +28,7 @@
 #include "sram_gb.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "frontier_ui.h"
+#include "pilot_ui.h"
 #include "achievement_live.h"
 #endif
 #include "galaxy_render.h"
@@ -181,6 +182,11 @@ void st_main_draw(void) ST_MAIN_BANKED {
     /* Keep the originating quest card only while reviewing its map and
      * voyage. Travel, title, load/new career and every other exit end it.
      * This precedes all renderer early returns, including arrival art. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page!=PAGE_AVERAGE && st_main_page!=PAGE_MARKET && st_main_page!=PAGE_TRADE)
+        st_market_from_route=0u;
+    if(!st_market_from_route)
+#endif
     if(st_main_page!=PAGE_MAP && st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE)
         st_main_quest_map_return=0u;
     /* The management visit may nest the fitted overview and sale quote.
@@ -523,7 +529,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #endif
         st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
 #ifndef ST_MARKET_PACKET_FAST
-        gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : "LEFT/RIGHT Buy/Sell");
+        gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : ST_MARKET_BUY_HINT);
 #endif
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE

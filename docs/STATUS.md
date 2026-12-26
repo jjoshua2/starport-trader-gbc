@@ -2,6 +2,23 @@
 
 **Current scope.** Playable pre-v1 port targeting ModRetro Chromatic. All three original endings and their cartridge reboots are exercised in emulator CI. The original implementation is complete in software; issue #1 is the historical implementation record. Physical hardware verification and public release remain in `RELEASE_CHECKLIST.md`; track specific new defects in separate issues.
 
+## First flight, price comparisons and landing offers
+
+The player cartridge now opens Flight School on an untrained empty slot.
+Skipping or completing practice leads to the 20-point editor. Ordinary
+resume stays one press. Up or Down on the title opens all four careers.
+The existing profile token handles completed training. Skip is temporary
+and the on-cartridge layout is unchanged.
+
+Select connects Buy and Average Prices in both directions. Purchases
+use local stock and prices. A new eligible quest appears on landing.
+B leaves it available in Port Report. Shops, hand-ins and blocked offers
+remain there. The Bank, voyage review and defeat screen explain pods.
+
+PyBoy checks cover both first-flight paths, changing skills, cold resume,
+cancelling a slot change, buying Water after comparing Japori, and flying
+to an antidote offer with and without room. Hardware checks are pending.
+
 ## Flight School and landing messages
 
 At the second practice port, Right opens the Sell tab. Press A to choose

@@ -207,6 +207,10 @@ class Expedition:
             rows = " ".join(self.rows())
             if "PORT INFO" in rows:
                 break
+            if "A: Accept B: Back" in rows:
+                self.press("b", wait=150)  # Leave the local offer pending.
+                self.expect("PORT INFO")
+                break
             assert "ENCOUNTER" in rows, rows
             self.press("a" if "ALLOW INSPECTION" in rows or "> PASS" in rows else "b", wait=350)
         self.expect("PORT INFO")

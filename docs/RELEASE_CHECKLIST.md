@@ -6,6 +6,20 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## First flight, market shortcuts and quest offers
+
+- [ ] On a fresh slot, skip Flight School with B. Move a point between
+  skills and launch. Try completing the drill on another slot.
+- [ ] Reboot and resume with Start. Try Up/Down on the title, cancel
+  with B and check that A still resumes the original captain.
+- [ ] Use Select on Buy, compare two destinations and return to Buy.
+  Open prices from Navigator, buy locally and back out to the same route.
+- [ ] Hold A through a landing with a new quest. Check that only a
+  fresh A accepts. Try B and reopen via Select then A. Repeat with
+  insufficient cargo space and check that the blocked offer stays in Port Report.
+- [ ] Check the missing-pod hint on a trip without service costs. Compare
+  destruction without a pod to automatic rescue after buying one at the Bank.
+
 ## Flight School and landing messages
 
 - [ ] On the Chromatic, buy several units of Water in practice. Open Sell

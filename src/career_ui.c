@@ -10,6 +10,7 @@
 #include "career_ui.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
+#include "main_screen.h"
 #endif
 #include "ui_text_row.h"
 #include "ui_font.h"
@@ -72,6 +73,9 @@ void st_draw_save_slots(uint8_t selected) __banked{
     st_console_heading(1u,ST_HEAD_SLOTS);
     st_console_rule(16u,0u);
     st_ui_color_row(1u,5u);
+#if defined(ST_ACHIEVEMENT_REVIEW) && defined(ST_TITLE_ART_PREVIEW)
+    if(!st_main_title_menu){gotoxy(0u,15u);printf("Up/Down  A: Play");}
+#endif
     for(i=0u;i<ST_SAVE_CAREERS;i++){
         row=(uint8_t)(3u+i*3u); /* Four three-row entries fit above the footer. */
         status=st_sram_slot_summary(i,name,&days);
@@ -442,6 +446,9 @@ void st_draw_career_ending(const STGame *g) __banked {
 #ifdef ST_ACHIEVEMENT_REVIEW
     {
         uint8_t phase=st_ach_live_legacy_result();
+        if(g->game_over==ST_CAREER_DEFEAT && !g->services.escape_pod &&
+           phase!=ST_LEGACY_DONE && phase!=ST_LEGACY_EXPIRED)
+            n=st_text_append(line,n,"  No pod");
         if(phase==ST_LEGACY_DONE || phase==ST_LEGACY_EXPIRED)
             n=st_text_append(line,n,phase==ST_LEGACY_DONE?"  Job done":"  Job lost");
     }

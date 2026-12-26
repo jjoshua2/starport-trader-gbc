@@ -643,7 +643,12 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
 #undef port_price
 #endif
     gotoxy(0,15);printf("* Buy below average");
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(0,16);printf("Free:%u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+    gotoxy(8,16);printf("SEL:Buy here");
+#else
     gotoxy(0,16);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+#endif
     st_draw_goods_icons(5u,0u);
     st_ui_action_footer(ST_CTL_PRICES,ST_CTL_BACK,7u);
 }

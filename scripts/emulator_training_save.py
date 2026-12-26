@@ -366,7 +366,12 @@ class Run:
         else:
             # Real first career creation must adopt the previously earned
             # empty-slot token into its first verified CRC record.
-            tap(self.p, "start", 6000 * SCALE)
+            if "st_begin_commander" in self.names:
+                tap(self.p, "start")
+                expect(self.p, "NEW COMMANDER")
+                tap(self.p, "a", 6000 * SCALE)
+            else:
+                tap(self.p, "start", 6000 * SCALE)
         after = cartridge(self.p)
         result = decode(self.planner, after, self.slot)
         assert result["token"] == TOKEN and has_flight(result["record"]), result

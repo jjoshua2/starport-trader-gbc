@@ -200,8 +200,14 @@ def check_result(run, other):
     # return paths must preserve the settled ending and its saved result.
     tap(p, other)
     if other == "start":
+        if "st_begin_commander" in run.names:
+            assert "NEW COMMANDER" in screen_lines(p)
+            tap(p, "a")
         assert "START A NEW CAREER" in screen_lines(p), screen_lines(p)
         tap(p, "b")
+        if "st_begin_commander" in run.names:
+            assert "NEW COMMANDER" in screen_lines(p)
+            tap(p, "b")
     else:
         assert "CAREER RANKINGS" in screen_lines(p), screen_lines(p)
         tap(p, "b")

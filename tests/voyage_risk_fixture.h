@@ -109,11 +109,11 @@ static int st_test_voyage_state(const STGame *g){
     scenario=g->galaxy.scenario;
 #endif
     printf("{\"bytes\":%u,\"current\":%u,\"origin\":\"%s\",\"credits\":%lu,\"debt\":%lu,"
-           "\"fuel\":%u,\"capacity\":%u,\"services\":%lu,\"fuel_price\":%u,\"scenario\":%u,"
+           "\"fuel\":%u,\"capacity\":%u,\"services\":%lu,\"pod\":%u,\"fuel_price\":%u,\"scenario\":%u,"
            "\"reactor\":%u,\"wild\":%u,\"jump\":%u,\"cargo\":[%u,%u],\"worlds\":[",
         (unsigned)sizeof(*g),(unsigned)g->current,st_system_names[g->current],
         (unsigned long)g->credits,(unsigned long)g->debt,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g),
-        (unsigned long)st_game_next_service_cost(g),(unsigned)st_game_fuel_cost(g),(unsigned)scenario,
+        (unsigned long)st_game_next_service_cost(g),(unsigned)g->services.escape_pod,(unsigned)st_game_fuel_cost(g),(unsigned)scenario,
         (unsigned)g->cargo_quests.reactor,(unsigned)g->wild.status,(unsigned)jump,
         (unsigned)g->cargo[ST_GOOD_BLASTERS],(unsigned)g->cargo[ST_GOOD_CRYSTALS]);
     for(i=0u;i<ST_SYSTEMS;i++){

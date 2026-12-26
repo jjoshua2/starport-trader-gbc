@@ -63,6 +63,10 @@ def splash_state(p):
     # map cells, and immutable prompt glyphs in their actual VRAM bank.
     top=bytes(p.memory[0,0x9800:0x9814])
     cue=top!=tiles[:20]
+    slot_hint=bytes(ord(c)-32 for c in "UP/DN")
+    if cue and top[14:19]==slot_hint:
+        tiles=tiles[:14]+slot_hint+tiles[19:]
+        attrs=attrs[:14]+bytes([1])*5+attrs[19:]
     if cue and (top[:7]!=tiles[:7] or top[13:]!=tiles[13:20] or splash_slot(p) is None):return None
     prompt=bytes(p.memory[0,0x9a00:0x9a14])
     for index,state in enumerate(("empty","active","result","unreadable")):

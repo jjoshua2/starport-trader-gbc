@@ -164,7 +164,7 @@ class Offer:
             for row in QUEST_SCENES[title]["rows"]:
                 assert rows[row[0]] == row[1], rows
 
-    def accept(self):
+    def accept(self, from_landing=False):
         expected = self.api("accept", self.game)
         before = self.saved
         self.p.button_press("a")
@@ -188,7 +188,8 @@ class Offer:
         # acknowledgement to the exact production codec, independently of
         # the one-checkpoint transaction and unchanged completed page above.
         settled=self.api("settled",self.saved[:BANK])+self.saved[BANK:]
-        self.tap("b"); assert self.value("page")==REPORT
+        if not from_landing:
+            self.tap("b"); assert self.value("page")==REPORT
         self.tap("b",settle=1200); assert self.value("page")==HUB
         assert self.live()==self.game
         assert cartridge(self.p)==settled,"Unexpected state write while acknowledging an earned award"
@@ -287,6 +288,47 @@ def run_case(args, kind, title, warning):
             test.p.stop(save=False)
 
 
+def landing(args, full=False, dismiss=False):
+    kind = "flight-full" if full else "flight"
+    out = args.output / ("flight-dismiss" if dismiss else kind)
+    out.mkdir(parents=True, exist_ok=True)
+    raw = subprocess.check_output([str(args.planner), "--campaign-available-" + kind])
+    with TemporaryDirectory(prefix="starport-offer-route-") as temporary:
+        local = Path(temporary) / "flight.gbc"
+        shutil.copyfile(args.rom, local)
+        local.with_suffix(".gbc.ram").write_bytes(raw)
+        test = Offer(args, local, raw, out)
+        try:
+            test.tap("a", settle=1200)
+            test.tap("right"); test.tap("a")
+            assert "A: Warp B: Back" in screen_lines(test.p)
+            # Holding the launch button never accepts an offer.
+            test.p.button_press("a"); test.p.tick(450)
+            test.p.button_release("a"); test.p.tick(200)
+            test.saved = cartridge(test.p)
+            test.game = test.api("game", test.saved[:BANK])
+            assert test.saved[BANK:] == raw[BANK:]
+            assert test.state()["world"] != test.record["initial"]["world"]
+            assert test.state()["medicine"] == 0
+            test.unchanged(); test.capture("landing")
+            if not full:
+                test.offer("JAPORI DISEASE", None)
+                if not dismiss:
+                    test.accept(from_landing=True)
+                    return test.record
+                test.tap("b")
+            assert test.value("page") == HUB
+            test.unchanged()
+            test.tap("select"); test.tap("a")
+            test.offer("JAPORI DISEASE", "Not enough free bays" if full else None)
+            test.tap("b"); assert test.value("page") == REPORT
+            test.tap("b"); assert test.value("page") == HUB
+            test.unchanged()
+            return test.record
+        finally:
+            test.p.stop(save=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path); parser.add_argument("planner", type=Path)
@@ -316,6 +358,9 @@ def main():
         if args.case and kind not in args.case:continue
         summary["cases"][kind] = run_case(args, kind, title, warning)
         print("PASS campaign availability:", kind, flush=True)
+    if "st_arrival_page" in symbols(args.rom.with_suffix(".noi")) and (not args.case or "medicine-offer" in args.case):
+        summary["landings"] = [landing(args), landing(args, dismiss=True), landing(args, full=True)]
+        print("PASS: landing prompt, held launch, accept, dismiss, reopen, full hold and cold resume", flush=True)
     summary["result"] = "pass"
     (args.output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print("PASS: campaign blockers, exact native controls/art, passive family saves, actual rewards and cold resume", flush=True)

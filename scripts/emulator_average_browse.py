@@ -104,7 +104,9 @@ class Browse:
                 delta = price - buy
                 value = ("+" if delta > 0 else "") + str(delta)
             assert read_console_span(self.p, index + 5, 12, 8).strip() == value, (world["name"], good, rows)
-        assert rows[15] == "* Buy below average" and rows[16] == f"Free bays: {self.oracle['free_bays']}", rows
+        bays = self.oracle["free_bays"]
+        capacity = f"Free:{bays:<3}SEL:Buy here" if "st_price_shortcut" in self.names else f"Free bays: {bays}"
+        assert rows[15] == "* Buy below average" and rows[16] == capacity, rows
         assert rows[17] == "A: Compare B: Back", rows
         self.unchanged()
 
@@ -330,6 +332,42 @@ def eligibility(args, names, fixture):
     return b.record
 
 
+def market_shortcuts(args, names):
+    with session(args, names, "route", "market") as b:
+        b.tap("left"); b.tap("down"); b.tap("down")
+        assert "L/R Tabs  SEL:Prices" in screen_lines(b.p)
+        b.save_capture("buy")
+        b.tap("select"); b.price(27)
+        b.move("down"); b.price(41)
+        b.save_capture("compare")
+        b.tap("select")
+        assert b.value("good") == 2 and b.value("tab_sell") == 0
+        b.tap("select"); b.price(41)
+        b.tap("b"); b.tap("b")
+        assert b.value("page") == HUB
+        # Open in reverse order. B now leads back to the route.
+        b.tap("right"); b.tap("a"); b.tap("select"); b.price(41)
+        b.tap("select"); b.tap("up"); b.tap("up")
+        assert b.value("good") == 0
+        b.tap("a"); assert "Buy: Water" in screen_lines(b.p)
+        b.tap("b"); b.tap("b"); b.price(41)
+        b.tap("select"); b.tap("a"); b.unchanged()
+        # Check the purchase against the production trade function at the
+        # home port. Wait for the normal idle save and verify all four banks.
+        expected = subprocess.check_output([str(args.planner), "--average-browse-buy-water"],
+                                           input=b.initial[:BANK])
+        b.tap("a"); b.p.tick(700)
+        saved = cartridge(b.p)
+        assert saved[BANK:] == b.initial[BANK:]
+        assert subprocess.check_output([str(args.planner), "--average-browse-game"], input=saved[:BANK]) == expected
+        b.initial, b.game = saved, expected
+        b.oracle = json.loads(subprocess.check_output([str(args.planner), "--average-browse-state"], input=saved[:BANK]))
+        b.tap("b"); b.price(41)
+        b.tap("b"); b.warp()
+        b.record["checks"].append("Buy and Prices both ways, cursor, cancel, local Water purchase and same destination")
+    return b.record
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
@@ -352,6 +390,9 @@ def main():
     summary["cases"]["map-route"], reference = old_route(args, names)
     summary["cases"]["direct-route"] = route(args, names, reference)
     if not args.expect_baseline:
+        if "st_price_shortcut" in names:
+            summary["cases"]["market"] = market_shortcuts(args, names)
+            print("PASS: Buy and Prices both ways with an actual local purchase and autosave", flush=True)
         for fixture in ("fuel", "wormhole", "wild", "singularity"):
             summary["cases"][fixture] = eligibility(args, names, fixture)
             print(f"PASS: Average Prices {fixture} eligibility/warning and unchanged game/SRAM", flush=True)

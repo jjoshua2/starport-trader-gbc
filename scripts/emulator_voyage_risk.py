@@ -156,7 +156,8 @@ class Voyage:
         assert attrs(p, 10) == bytes([4 if w["known"] else 1]) * 20
         required = w["status"] != 0 or s["jump"]
         assert rows[11] == f"{'Need cash' if required else 'Cash charge'}: {w['required_cash'] if required else w['cash_paid']}", rows
-        assert rows[12] == (f"{'Reserve' if s['jump'] else 'Crew/cover'}: {s['services']}" if s["services"] else ""), rows
+        assert rows[12] == (f"{'Reserve' if s['jump'] else 'Crew/cover'}: {s['services']}" if s["services"] else
+                            "No pod: Bank > Right" if "st_begin_commander" in self.names and not s["pod"] else ""), rows
         shown = error or w["status"]
         warning = {6: "CANT PAY TRIP COSTS", 10: "DEBT LIMIT: NO WARP", 11: "WILD NEEDS BEAM"}
         assert rows[13] == (warning[shown] if shown else f"Interest: {w['interest']}" if not s["jump"] and w["interest"] else ""), rows

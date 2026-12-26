@@ -340,6 +340,9 @@ def lifecycle(test):
     test.p.button_release("start"); test.p.tick(300)
     assert title_state(test.p) == "active"
     test.tap("select"); test.tap("start")
+    if "st_begin_commander" in test.names:
+        assert "NEW COMMANDER" in screen_lines(test.p)
+        test.tap("a")
     assert "career in slot 1?" in screen_lines(test.p), screen_lines(test.p)
     test.tap("a", 1800)
     assert test.value("page") == HUB

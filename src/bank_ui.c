@@ -132,7 +132,11 @@ static void hall_controls(void){
     st_ui_load_caps();
     hall_text(13u,"Up: Loan Dn: Repay");
     hall_text(14u,"  +500   SEL: -500");
+#ifdef ST_ACHIEVEMENT_REVIEW
+    hall_text(15u,"Right: Pod/Insure");
+#else
     hall_text(15u,"Right: Coverage");
+#endif
     hall_text(16u,"  Back Start: Save");
     set_bkg_tile_xy(1u,14u,ST_CTL_A_TILE);
     set_bkg_tile_xy(1u,16u,ST_CTL_B_TILE);

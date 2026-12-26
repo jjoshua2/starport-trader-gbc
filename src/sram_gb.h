@@ -29,6 +29,7 @@ uint8_t st_sram_save_achievement_profile(uint8_t expected_slot,const STGame *g,c
  * This sandbox completion is independent of any current career. Success
  * requires reading the token back from the selected cartridge RAM bank. */
 #define ST_SRAM_TRAINING_OFFSET (ST_SAVE_RAM_BANK_BYTES-3u)
+uint8_t st_sram_has_training(void) __banked;
 uint8_t st_sram_training_complete(uint8_t expected_slot) __banked;
 /* Passive title/profile read; not a substitute for semantic resume recovery. */
 uint8_t st_sram_read_achievements(STAchievementState *achievement) __banked;

@@ -449,6 +449,10 @@ def main(build_rom):
             emulator.tick(36)
             assert title == emulator.screen.image.tobytes(), "Reduced-motion title drifted"
             press(emulator, "start", settle=6000)
+            if "FLIGHT SCHOOL 1/6" in screen_lines(emulator):
+                press(emulator, "b")
+                assert "NEW COMMANDER" in screen_lines(emulator)
+                press(emulator, "a", settle=1800)
             check_port_report(emulator)
             check_reduced_warp(emulator)
         finally:

@@ -18,6 +18,7 @@
 #include "game.h" /* share actual fast-cadence constant only */
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_live.h"
+#include "pilot_ui.h"
 static uint8_t award_status;
 #endif
 
@@ -125,6 +126,7 @@ uint8_t st_practice_draw(void) __banked {
           stage<=FIT?4u:stage<=AUTO_RUN?5u:6u;
     gotoxy(0,0);printf("FLIGHT DRILL %u/6",(unsigned)title);
 #ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_first_flight && stage==PORT_A)line(0u,"FLIGHT SCHOOL 1/6");
     line(1u,"SIMULATED CAREER");
 #else
     line(1u,"SIMULATION - NO SAVE");
@@ -144,6 +146,11 @@ uint8_t st_practice_draw(void) __banked {
 #ifdef ST_ACHIEVEMENT_REVIEW
         line(12u,"Only Flight School");
         line(13u,"uses real storage.");
+        if(st_first_flight){
+            line(16u,"B: Skip to skills");
+            st_ui_color_row(16u,ST_UI_CAUTION);
+            b=ST_CTL_SKIP;
+        }
 #endif
         line(14u,"Left: Market");a=ST_CTL_MARKET;
         break;
@@ -334,10 +341,14 @@ uint8_t st_practice_draw(void) __banked {
 #endif
         line(11u,"Replay any time.");
 #ifdef ST_ACHIEVEMENT_REVIEW
-        if(award_status==ST_ACH_TRAINING_FAILED)line(15u,"Back opens guide.");
+        if(award_status==ST_ACH_TRAINING_FAILED)line(15u,st_first_flight?"B: Go to skills":"Back opens guide.");
         else
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+        line(15u,st_first_flight?"Next: Skill points":"Return to guide");
+#else
         line(15u,"Return to guide");
+#endif
         st_ui_color_row(2u,ST_UI_GOOD);
         break;
     default: break;

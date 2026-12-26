@@ -9,12 +9,44 @@
 #include "crew.h"
 #include "career.h"
 #include "save_codec.h"
+#include "map_projection.h"
 #include <stdio.h>
 #include <string.h>
+
+/* Find a real, quiet one-hop route to a generated medicine offer. The
+ * emulator flies it, including the normal encounter, landing and save code. */
+static int st_test_offer_route(STGame *g,int full){
+    uint32_t seed;
+    uint8_t world,origin;
+    STGame trial;
+    for(seed=1u;seed<=128u;seed++){
+        if(!st_game_new(g,seed,2u))continue;
+        if(full){
+            g->cargo[ST_GOOD_WATER]=st_game_cargo_bays(g);
+            g->cost_basis[ST_GOOD_WATER]=10UL*g->cargo[ST_GOOD_WATER];
+        }
+        for(world=0u;world<ST_SYSTEMS;world++){
+            g->current=world;
+            if(st_campaign_event(g)!=ST_EVENT_MEDICINE_PICKUP)continue;
+            for(origin=0u;origin<ST_SYSTEMS;origin++){
+                g->current=origin;
+                if(origin==world || st_map_next_target(g,origin,1u)!=world)continue;
+                trial=*g;
+                st_game_mark_visited(&trial,origin);st_game_quotes(&trial);
+                if(st_game_travel(&trial,world)==ST_TRADE_OK && !trial.encounter.active &&
+                   trial.current==world && st_campaign_event(&trial)==ST_EVENT_MEDICINE_PICKUP &&
+                   (st_campaign_accept_status(&trial,ST_EVENT_MEDICINE_PICKUP)!=ST_TRADE_OK)==full)return 1;
+            }
+        }
+    }
+    return 0;
+}
 
 static int st_test_campaign_availability_setup(STGame *g,const char *kind){
     uint8_t event,world,i,blocked;
     uint32_t seed,price;
+    if(!strcmp(kind,"flight") || !strcmp(kind,"flight-full"))
+        return st_test_offer_route(g,!strcmp(kind,"flight-full"));
     if(!st_game_new(g,83837UL,2u))return 0;
     if(!strcmp(kind,"jarek") || !strcmp(kind,"jarek-no-berth") || !strcmp(kind,"jarek-passenger")){
         /* Same generated Montor offer and hull purchase as --campaign-jarek. */

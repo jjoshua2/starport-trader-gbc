@@ -57,6 +57,7 @@
 #include "ui_font.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_controller.h"
+#include "pilot_ui.h"
 #define st_game_purchase_ship_selected st_ach_live_ship
 #define st_game_buy_equipment st_ach_live_equip
 #define st_game_dump st_ach_live_dump
@@ -395,7 +396,7 @@ static void request_new_reviewed(void){
 static void request_new(void){
 #ifdef ST_ACHIEVEMENT_REVIEW
     uint8_t choice=st_main_setup_choice;
-    if(st_main_page!=PAGE_SETUP && st_choose_career()){draw();return;}
+    if(st_main_page!=PAGE_SETUP){st_begin_commander();draw();return;}
     st_refresh_setup_limits();
     if(!st_setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
     if(choice){
@@ -442,6 +443,9 @@ static void encounter_result_audio(uint8_t act){
         st_audio_play(st_main_game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
     else st_audio_encounter(st_main_enc_feedback,act);
 }
+#ifndef ST_ACHIEVEMENT_REVIEW
+#define st_arrival_page() (st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB)
+#endif
 static void accept_encounter_action(uint8_t act){
     if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID){
         st_main_enc_choice=st_main_enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&st_main_game,act):0u;
@@ -453,7 +457,7 @@ static void accept_encounter_action(uint8_t act){
             save_result(ST_AUDIO_LOSS);
         }else{
             if(!st_main_game.encounter.active)save_active();
-            st_main_page=st_main_game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
+            st_main_page=st_arrival_page();
         }
     }
     /* The result helper publishes defeat only after a successful write.
@@ -507,9 +511,27 @@ static void press(uint8_t key){
         ui_input.last_keys=joypad();st_ui_disarm(&ui_input);draw();return;
     }
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_SLOT_SELECT && key==J_A){
+        if(st_select_captain()){pending_save=0u;setup_scenario_seed_valid=0u;}
+        st_main_page=PAGE_TITLE;
+        /* From the splash, fall through to the normal resume / new-game
+         * path. The secondary menu still allows selection without loading. */
+#ifdef ST_TITLE_ART_PREVIEW
+        if(st_main_title_menu || st_main_resume_failed)
+#endif
+        {st_audio_play(ST_AUDIO_CONFIRM);draw();return;}
+    }
+#endif
 #ifdef ST_TITLE_ART_PREVIEW
     if(st_main_page==PAGE_TITLE){
         if(!st_main_title_menu){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(key==J_UP || key==J_DOWN){
+                st_main_slot_cursor=st_sram_selected_slot();st_main_page=PAGE_SLOT_SELECT;
+                st_audio_play(ST_AUDIO_MOVE);draw();return;
+            }
+#endif
             if(key&(J_A|J_START)){
                 if(st_main_resume_failed){st_main_title_menu=1u;draw();return;}
                 key=st_main_saved_game_status?J_A:J_START;
@@ -638,6 +660,7 @@ static void press(uint8_t key){
         if(key & J_B){st_main_page=PAGE_TITLE;draw();return;}
         if(key & J_UP)st_main_slot_cursor=st_main_slot_cursor?st_main_slot_cursor-1u:ST_SAVE_CAREERS-1u;
         else if(key & J_DOWN)st_main_slot_cursor=(uint8_t)((st_main_slot_cursor+1u)%ST_SAVE_CAREERS);
+#ifndef ST_ACHIEVEMENT_REVIEW
         else if(key & J_A){
             if(st_main_slot_cursor!=st_sram_selected_slot()){
                 (void)st_sram_select_slot(st_main_slot_cursor);
@@ -647,14 +670,10 @@ static void press(uint8_t key){
                 st_main_setup_selection=0u;st_main_setup_difficulty=2u;
                 memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
                 st_main_setup_name[0]=0;
-#ifdef ST_ACHIEVEMENT_REVIEW
-                st_setup_next_captain();
-                setup_scenario_seed_valid=0u;
-                st_refresh_setup_limits();
-#endif
             }
             st_main_page=PAGE_TITLE;
         }
+#endif
         draw();return;
     }
     if(st_main_page==PAGE_FLIGHT_HELP){
@@ -903,6 +922,9 @@ static void press_flight(uint8_t key){
         }
         else if(key & J_LEFT){st_main_roster_selected=st_main_roster_confirm=0u;st_main_roster_feedback=ST_TRADE_NONE;st_main_page=PAGE_ROSTER;}
         else if((key & J_A) && st_campaign_event(&st_main_game)!=ST_EVENT_NONE){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_offer_return=PAGE_PORT_REPORT;
+#endif
             st_main_campaign_feedback=255u;st_main_page=PAGE_SPECIAL;
         }
     }else if(st_main_page==PAGE_FLIGHT_OPTIONS){
@@ -992,8 +1014,13 @@ static void press_flight(uint8_t key){
             return;
         }
     }else if(st_main_page==PAGE_SPECIAL){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(key & J_B)st_main_page=st_offer_return;
+        else if(key==J_A && st_main_campaign_feedback!=ST_TRADE_OK){
+#else
         if(key & J_B)st_main_page=PAGE_PORT_REPORT;
         else if((key & J_A) && st_main_campaign_feedback!=ST_TRADE_OK){
+#endif
             uint8_t event=st_campaign_event(&st_main_game);
             if(event==ST_EVENT_MOON_CLAIM &&
                st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_CHARTERED)){
@@ -1020,6 +1047,12 @@ static void press_flight(uint8_t key){
  * The caller already queued the generic button sound. */
 static void press_trade_and_travel(uint8_t key){
     uint8_t limit;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if((st_main_page==PAGE_MARKET || st_main_page==PAGE_AVERAGE) && (key==J_SELECT || key==J_B)){
+        uint8_t action=st_price_shortcut(key);
+        if(action){if(action==1u)draw();return;}
+    }
+#endif
     if(st_main_page==PAGE_BANK){
         if(key & J_B)st_main_page=PAGE_HUB;
         else if(key & J_RIGHT){st_main_coverage_feedback=ST_TRADE_NONE;st_main_page=PAGE_COVERAGE;}
@@ -1106,7 +1139,7 @@ static void press_trade_and_travel(uint8_t key){
                    save_result(ST_AUDIO_LOSS);
                }else{
                    if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID && !st_main_game.encounter.active)save_active();
-                   st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+                   st_main_page=st_arrival_page();
                }
                /* Preserve ordinary cancel feedback; a real terminal
                 * arrival overrides even a cancelled trade proposal. */
@@ -1210,7 +1243,12 @@ static void press_trade_and_travel(uint8_t key){
         }else return;
     }else if(st_main_page==PAGE_WARP){
         if(key & J_B)st_main_page=PAGE_MAP;
-        else if(key & J_SELECT){st_main_average_difference=(uint8_t)((st_main_game.preferences&ST_PREF_PRICE_DIFF)!=0u);st_main_page=PAGE_AVERAGE;}
+        else if(key & J_SELECT){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_market_from_route=1u;
+#endif
+            st_main_average_difference=(uint8_t)((st_main_game.preferences&ST_PREF_PRICE_DIFF)!=0u);st_main_page=PAGE_AVERAGE;
+        }
         else if(key & J_A){
             uint8_t rc,engine=st_main_jump_mode?ST_AUDIO_SINGULARITY:ST_AUDIO_WARP;
 #ifndef ST_HUB_RESIDENT_REFERENCE
@@ -1239,7 +1277,7 @@ static void press_trade_and_travel(uint8_t key){
                     draw();return;
                 }
                 st_main_jump_mode=st_main_map_local=0u;
-                st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+                st_main_page=st_arrival_page();
                 st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
                 st_main_target=st_main_game.current;
                 /* Save the generated voyage/contact before player input. */
@@ -1568,7 +1606,12 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 st_ui_disarm(&ui_input);
             }
         }else if(st_main_page==PAGE_FLIGHT_HELP && (training=st_practice_poll(keys,hit))){
-            if(training==2u){draw();ui_input.last_keys=joypad();st_ui_disarm(&ui_input);}
+            if(training==2u){
+#ifdef ST_ACHIEVEMENT_REVIEW
+                if(st_first_flight)st_finish_intro();
+#endif
+                draw();ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+            }
         }else if(hit){
             uint8_t previous_page=st_main_page;
             press(hit);

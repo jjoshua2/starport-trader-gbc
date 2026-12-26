@@ -136,6 +136,7 @@ class TitleCheck:
         self.args = args
         self.art = arrays(ROOT / "src/title_art_tiles.h", True)
         self.names = symbols(args.rom.with_suffix(".noi"))
+        self.pilot = "st_begin_commander" in self.names
         if args.integrated_loading:
             assert not EXPECT_FAST and "st_ach_live_load" in self.names, "14-frame bound is only for the integrated loading-only ROM"
         self.resume_limit = 14 if args.integrated_loading else 12
@@ -143,7 +144,7 @@ class TitleCheck:
 
     def art_check(self, p, slot, prompt, animated=True):
         verify_art(p, self.art, prompt, animated, slot=None if self.args.expect_baseline else slot,
-                   legacy_cue=self.args.expect_baseline)
+                   legacy_cue=self.args.expect_baseline, slot_keys=self.pilot)
         assert splash_state(p) == ("empty", "active", "result", "unreadable")[prompt]
         assert splash_slot(p) == (None if self.args.expect_baseline else slot)
 
@@ -176,7 +177,7 @@ class TitleCheck:
             self.art_check(p, 0, 1)
             self.capture(p, "slot-1-initial-title")
             frames, self.record["motion"] = motion_frames(p, self.art, prompt=1,
-                slot=None if self.args.expect_baseline else 0, legacy_cue=self.args.expect_baseline)
+                slot=None if self.args.expect_baseline else 0, legacy_cue=self.args.expect_baseline, slot_keys=self.pilot)
             frames[0].save(self.args.output / "title-motion.gif", save_all=True,
                            append_images=frames[1:], duration=67, loop=0)
             assert cartridge(p) == initial
@@ -218,6 +219,23 @@ class TitleCheck:
         return selected
 
     def cold_actions(self, selected):
+        if self.pilot:
+            with loaded(self.args.rom, selected[0]) as p:
+                press(p, "up")
+                assert "> SLOT 1: ACTIVE" in screen_lines(p), screen_lines(p)
+                press(p, "up")
+                assert "> SLOT 4: RESULT" in screen_lines(p)
+                press(p, "b")
+                self.art_check(p, 0, 1)
+                assert cartridge(p) == selected[0]
+                press(p, "down")
+                press(p, "down")
+                self.capture(p, "choose-other-captain")
+                assert "> SLOT 2: ACTIVE" in screen_lines(p)
+                assert cartridge(p) == selected[0]
+                press(p, "a", settle=900)
+                assert "Credits: 7654" in screen_lines(p)
+                assert cartridge(p) == selected[1]
         for slot in (0, 1, 3):
             raw = selected[slot]
             for key in ("a", "start"):
@@ -241,6 +259,33 @@ class TitleCheck:
                         assert cartridge(p) == raw
         self.record["checks"].append(f"Cold A/START restores the exact selected captain within {self.resume_limit} frames or views its named result without saving/scoring")
 
+    def first_lesson(self, raw):
+        with loaded(self.args.rom, raw) as p:
+            press(p, "start")
+            assert "FLIGHT SCHOOL 1/6" in screen_lines(p)
+            for key in ["a"] * 7 + ["right"] + ["a"] * 7 + ["b"]:
+                press(p, key, settle=40)
+            assert "SAFE AT PORT" in screen_lines(p)
+            assert cartridge(p) == raw
+            press(p, "start")
+            assert "Next: Skill points" in screen_lines(p)
+            trained = cartridge(p)
+            assert trained[:2*BANK] == raw[:2*BANK] and trained[3*BANK:] == raw[3*BANK:]
+            assert trained != raw
+            press(p, "a")
+            assert "Left frees a point" in screen_lines(p)
+            for key in ("left", "down", "right"):
+                press(p, key)
+            rows = screen_lines(p)
+            assert "PILOT: 4" in rows and ">FIGHTER: 6" in rows and "Used: 20/20 Left: 0" in rows, rows
+            self.capture(p, "allocate-skills")
+            assert cartridge(p) == trained
+        with loaded(self.args.rom, trained) as p:
+            press(p, "a")
+            assert "NEW COMMANDER" in screen_lines(p)
+            assert cartridge(p) == trained
+        self.record["checks"].append("Complete first flight, reallocate a point, reboot with only the slot's training token")
+
     def new_careers(self, selected):
         for slot in (2, 1):
             raw = selected[slot]
@@ -248,11 +293,30 @@ class TitleCheck:
                 self.art_check(p, slot, PROMPTS[slot])
                 if slot == 1:
                     self.menu(p, slot, NAMES[slot]); press(p, "start")
+                    if self.pilot:
+                        assert "Allocate 20 points" in screen_lines(p)
+                        press(p, "a")
                     assert "career in slot 2?" in screen_lines(p)
-                    press(p, "b"); menu_fields(p, slot, NAMES[slot], self.args.expect_baseline)
+                    press(p, "b")
+                    if self.pilot:
+                        assert "NEW COMMANDER" in screen_lines(p)
+                        press(p, "b")
+                    menu_fields(p, slot, NAMES[slot], self.args.expect_baseline)
                     press(p, "left"); self.art_check(p, slot, 1)
                     assert cartridge(p) == raw, "Replacement cancellation changed SRAM"
                     self.menu(p, slot, NAMES[slot]); press(p, "start")
+                if self.pilot:
+                    if slot == 2:
+                        press(p, "a")
+                        assert "FLIGHT SCHOOL 1/6" in screen_lines(p)
+                        assert "B: Skip to skills" in screen_lines(p)
+                        self.capture(p, "first-flight")
+                        press(p, "b")
+                    assert "Left frees a point" in screen_lines(p)
+                    assert cartridge(p) == raw
+                    if slot == 1:
+                        press(p, "a")
+                        assert "career in slot 2?" in screen_lines(p)
                 press(p, "a", settle=1800)
                 assert screen_lines(p)[17] in HUB_FOOTERS and "Credits: 1000" in screen_lines(p)
                 after = cartridge(p)
@@ -283,8 +347,15 @@ class TitleCheck:
             self.capture(p, "unreadable-title")
             press(p, "start"); menu_fields(p, 3, "", self.args.expect_baseline, failed=True)
             self.capture(p, "unreadable-menu")
-            press(p, "start"); assert "career in slot 4?" in screen_lines(p)
-            press(p, "b"); menu_fields(p, 3, "", self.args.expect_baseline, failed=True)
+            press(p, "start")
+            if self.pilot:
+                assert "NEW COMMANDER" in screen_lines(p)
+                press(p, "a")
+            assert "career in slot 4?" in screen_lines(p)
+            press(p, "b")
+            if self.pilot:
+                press(p, "b")
+            menu_fields(p, 3, "", self.args.expect_baseline, failed=True)
             assert cartridge(p) == raw
             press(p, "left"); self.art_check(p, 3, 3)
         self.record["checks"].append("Existing CRC-valid corrupt-name refusal and replacement cancellation retained; failed menu has no stale captain")
@@ -320,6 +391,8 @@ def main():
                "test_checkout_files_sha256": {name: sha256(ROOT / name) for name in files}}
     selected = test.family(initial)
     test.cold_actions(selected)
+    if test.pilot:
+        test.first_lesson(selected[2])
     test.new_careers(selected)
     test.corrupt_refusal(selected)
     if args.baseline:
