@@ -15,6 +15,10 @@ enum { PAGE_PORT_REPORT = 30, PAGE_FLIGHT_HELP, PAGE_CREW, PAGE_SPECIAL, PAGE_QU
 #define PAGE_BONUS_CONFIRM 50u
 #define PAGE_CHALLENGE_CONFIRM 51u
 #define PAGE_LEVEL_GUIDE 52u
+#define PAGE_POD 59u
+#define PAGE_QUICK 60u
+#define PAGE_SELL_ALL 61u
+#define PAGE_SWAP 62u
 extern uint8_t st_main_guide_level;
 void st_refresh_setup_limits(void) ST_MAIN_BANKED;
 void st_setup_next_captain(void) ST_MAIN_BANKED;

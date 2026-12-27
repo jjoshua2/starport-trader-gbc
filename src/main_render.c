@@ -28,6 +28,9 @@
 #include "sram_gb.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "frontier_ui.h"
+#include "pilot_ui.h"
+#include "pod_ui.h"
+#include "flight_loop.h"
 #include "achievement_live.h"
 #endif
 #include "galaxy_render.h"
@@ -181,6 +184,14 @@ void st_main_draw(void) ST_MAIN_BANKED {
     /* Keep the originating quest card only while reviewing its map and
      * voyage. Travel, title, load/new career and every other exit end it.
      * This precedes all renderer early returns, including arrival art. */
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page!=PAGE_AVERAGE && st_main_page!=PAGE_MARKET && st_main_page!=PAGE_TRADE &&
+       st_main_page!=PAGE_SELL_ALL && st_main_page!=PAGE_BANK && st_main_page!=PAGE_BANK_AMOUNT && st_main_page!=PAGE_COVERAGE)
+        st_market_from_route=0u;
+    /* Debt and fuel shortcuts return to their original chart/review. */
+    if(!st_market_from_route && st_main_page!=PAGE_BANK && st_main_page!=PAGE_BANK_AMOUNT &&
+       st_main_page!=PAGE_COVERAGE && st_main_page!=PAGE_SERVICE && st_main_page!=PAGE_SERVICE_TIP)
+#endif
     if(st_main_page!=PAGE_MAP && st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE)
         st_main_quest_map_return=0u;
     /* The management visit may nest the fitted overview and sale quote.
@@ -333,6 +344,14 @@ void st_main_draw(void) ST_MAIN_BANKED {
         return;
     }
     st_ui_colors_clear(direct_market && !st_main_market_profit);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!st_main_arrival_frames && (st_main_page==PAGE_QUICK || st_main_page==PAGE_SWAP || st_main_page==PAGE_SELL_ALL)){
+        st_loop_draw();return;
+    }
+    if(!st_main_arrival_frames && st_main_page==PAGE_POD){
+        st_draw_pod();return;
+    }
+#endif
     /* A failed terminal checkpoint owns a neutral decision screen. Never
      * draw a victory panorama, personal-best divider or ordinary result
      * controls until the same pending ending is successfully committed. */
@@ -523,7 +542,7 @@ void st_main_draw(void) ST_MAIN_BANKED {
 #endif
         st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
 #ifndef ST_MARKET_PACKET_FAST
-        gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : "LEFT/RIGHT Buy/Sell");
+        gotoxy(0,15);printf("%s",st_main_tab_sell ? "SEL:Dump Hold:Profit" : ST_MARKET_BUY_HINT);
 #endif
 #ifdef ST_UI_FONT_PREVIEW
 #ifndef ST_HUB_RESIDENT_REFERENCE

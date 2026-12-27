@@ -354,6 +354,11 @@ def smuggler(source, fixture):
             expect(p,'Inspection requested')
             assert cartridge(p)==before
             press(p,'a');press(p,'a',settle=8)
+            # This wealthy captain also qualifies for the one-use pod.
+            # Postpone its landing card, then check the inspection notice.
+            p.tick(240)
+            expect(p,'ESCAPE POD  2000 cr')
+            press(p,'b',settle=8)
             wait_port_notice(p,'Inspection cleared')
             assert cartridge(p)!=before
             # A shortcut during the notice still acts on its first press.

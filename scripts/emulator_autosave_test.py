@@ -53,9 +53,16 @@ def buy_available(p):
     assert int(rows[row].split()[-1])==stock-1,rows
     return credits-price
 
+def start_fresh(p):
+    press(p,"start",settle=6000)
+    if "FLIGHT SCHOOL 1/6" in screen_lines(p):
+        press(p,"b")
+        assert "NEW COMMANDER" in screen_lines(p)
+        press(p,"a",settle=6000)
+
 def check_port(rom):
     p=boot(rom)
-    press(p,"start",settle=6000)
+    start_fresh(p)
     initial=raw(p)
     other=[raw(p,i) for i in range(1,4)]
     p.tick(400,render=False)
@@ -302,7 +309,7 @@ def check_failed_save(rom,verify):
     from emulator_defeat_test import read_console_span
     p=boot(rom)
     try:
-        press(p,"start",settle=6000)
+        start_fresh(p)
         initial=raw(p)
         other=[raw(p,i) for i in range(1,4)]
         size=stride(initial)

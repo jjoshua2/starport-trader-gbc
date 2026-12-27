@@ -228,7 +228,9 @@ class Names:
             assert screen_lines(self.p)[17] == "A: Untrack B: Back"
 
     def close_log(self):
-        self.tap("b"); assert self.value("page") == REPORT
+        # After a tracking change the chart worker can briefly select
+        # scratch WRAM. Check bank 1 after the report has settled.
+        self.tap("b", settle=65); assert self.value("page") == REPORT
         self.tap("b"); assert self.value("page") == HUB
 
     def toggle(self):

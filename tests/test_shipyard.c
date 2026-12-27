@@ -84,6 +84,7 @@ static void check_ship_reserve(void){
         ++g.credits;
         expect_ship_offer(2u,keep,ST_TRADE_OK,(int32_t)cost);
         assert(st_game_purchase_ship_selected(&g,2u,keep)==ST_TRADE_OK);
+        assert(g.services.escape_pod && g.services.insurance);
         assert(g.credits==fee && st_game_next_service_cost(&g)==fee);
         g=before;
         g.preferences&=~ST_PREF_RESERVE;

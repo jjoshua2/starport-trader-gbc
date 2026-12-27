@@ -232,7 +232,7 @@ class Check:
         self.same(p, before, game)
         self.snap(p, "real-route-review")
         press(p, "select")
-        assert "* Buy below average" in screen_lines(p)
+        assert ("* Below avg L/R: +/-" if self.integrated else "* Buy below average") in screen_lines(p)
         assert graphical_footer(p).endswith("B: Back")
         self.snap(p, "real-average-prices")
         self.same(p, before, game)

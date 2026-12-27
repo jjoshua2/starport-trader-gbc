@@ -6,6 +6,40 @@ including its ROM hash, matching source and native captures. The screen and
 state inventory is a coverage map; it does not select a public release or
 replace the physical checks below.
 
+## First flight, market shortcuts and quest offers
+
+- [ ] On a fresh slot, skip Flight School with B. Move a point between
+  skills and launch. Try completing the drill on another slot.
+- [ ] Reboot and resume with Start. Try Up/Down on the title, cancel
+  with B and check that A still resumes the original captain.
+- [ ] Use Select on Buy, compare two destinations and return to Buy.
+  Open prices from Navigator, buy locally and back out to the same route.
+- [ ] From Buy, check the price gap with Left/Right. Buy two stacks locally.
+  Press Select, A and A to review and launch. Check Sell, individual
+  quantities, automatic cursor advance and the return to Buy. Try Start
+  on Sell, cancel and reopen. Verify loss and KEEP indicators before A.
+  Confirm the previous port is offered for the return flight.
+- [ ] Press Select, Up and Start at port. Check Quick Play, both individual
+  options and the shorter repeat arrival. Reboot and check sibling slots.
+- [ ] Check a full hold, prohibitive debt and an empty tank. Use the
+  relevant Sell, Bank and Service shortcuts. Back out to the original
+  route. Review a full-slot trade-in, cancel, try a poor captain and
+  check both gear and cash before confirming an affordable exchange.
+- [ ] Check a pinned multi-hop route and the final delivery or reward.
+  Back out and reopen the event. Claim once and check the saved quest.
+- [ ] Hold A through a landing with a new quest. Check that only a
+  fresh A accepts. Try B and reopen via Select then A. Repeat with
+  insufficient cargo space and check that the blocked offer stays in Port Report.
+- [ ] Fly to a Tech 4+ seller at 19,999 and 20,000 spendable credits.
+  Hold A through landing and through Review. Confirm only a fresh A buys
+  once. Verify lower-tech ports and ships with pods have no alert.
+- [ ] Snooze with B. Reboot and fly ten trips. Confirm Select then A
+  mutes only that career, the Bank still sells pods, and a ship trade
+  retains the pod. Test siblings after restoring a prior four-slot save.
+- [ ] Check the ejection, A/B skip, reduced motion and cold resume
+  after rescue. Confirm the replacement Flea and consumed pod. Compare
+  with an unprotected loss. Check the hardware for stale sprites.
+
 ## Flight School and landing messages
 
 - [ ] On the Chromatic, buy several units of Water in practice. Open Sell

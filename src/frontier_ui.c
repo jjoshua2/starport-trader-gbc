@@ -42,8 +42,8 @@ uint8_t st_front_launch(void) ST_GAME_BANKED {
 /* Only a committed win in this slot opens the two-way career menu.
  * Keep the draft separate from the resume target and from the saved game. */
 uint8_t st_choose_career(void) ST_GAME_BANKED {
-    if(!st_sram_frontier_menu(&ui.preview))return 0u;
     ui.return_page=st_main_page;
+    if(!st_sram_frontier_menu(&ui.preview))return 0u;
     ui.cursor=1u;
     st_main_page=PAGE_NEW_GAME;
     return 1u;
@@ -275,6 +275,12 @@ uint8_t st_front_key(uint8_t key) ST_GAME_BANKED {
     if(st_main_page==PAGE_NEW_GAME)return career_key(key);
     if(st_main_page==PAGE_CHARTERS)return charter_key(key);
     if(st_main_page!=PAGE_FRONTIER){
+        if(st_main_page==PAGE_SETUP && (key&J_B) &&
+           st_main_setup_max_difficulty!=4u && ui.return_page==PAGE_ENDING){
+            st_main_page=PAGE_ENDING;
+            st_audio_play(ST_AUDIO_CANCEL);
+            return FD_DRAW;
+        }
         if(st_main_page==PAGE_SETUP && st_main_setup_max_difficulty==4u){
             if(key&J_B){
                 ui.cursor=ui.plus;

@@ -91,6 +91,9 @@ def play_into_rescue(emulator):
         press(emulator, "a", settle=900)
         for _ in range(130):
             rows = screen_lines(emulator)
+            if "POD EJECTED" in rows:
+                press(emulator,"b",settle=70)
+                rows=screen_lines(emulator)
             if "Escape pod recovered" in rows:
                 return voyage
             if "SPACE ENCOUNTER" not in rows:

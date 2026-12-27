@@ -153,7 +153,7 @@ static void setup_summary(uint8_t remaining){
     sprintf(text,"Used: %u/%u Left: %u",(unsigned)(st_main_setup_budget-remaining),
         (unsigned)st_main_setup_budget,(unsigned)remaining);
     text_row(6u,text,valid?ST_UI_GOOD:ST_UI_CAUTION,0u);
-    if(!st_desk.plus)text_row(13u,!valid?"Assign at least 20":remaining?"Bonus pts optional":"All points assigned",
+    if(!st_desk.plus)text_row(13u,!valid?"Assign at least 20":remaining?"Bonus pts optional":"Left frees a point",
         !valid?ST_UI_CAUTION:ST_UI_INFO,1u);
     shortcut(st_main_setup_selection,remaining);
     st_draw_setup_action_footer(!valid?ST_SETUP_FOOTER_BLOCKED:

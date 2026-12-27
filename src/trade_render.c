@@ -199,6 +199,10 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     }else st_text_append(row,0u,st_goods[selected].name);
     set_bkg_tiles(0u,14u,ST_TEXT_COLUMNS,1u,row);
     memset(row,0,sizeof(row));
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(selling && status==ST_MARKET_READY)st_text_append(row,0u,"START: Sell all");
+    else
+#endif
     st_text_append(row,0u,labels[status]);
     set_bkg_tiles(0u,16u,ST_TEXT_COLUMNS,1u,row);
 #else
@@ -216,6 +220,14 @@ static void market_footer(const STGame *g,uint8_t selected,uint8_t selling){
     if(event_mask)fill_bkg_rect_attributes(0u,16u,20u,1u,status==ST_MARKET_READY?0u:7u);
     else status_palette(status==ST_MARKET_READY?0u:
         status==ST_MARKET_DEBT || status==ST_MARKET_NO_FUNDS?3u:2u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(status==ST_MARKET_DEBT)action=ST_CTL_BANK;
+    if(status==ST_MARKET_FULL && st_game_hold(g))action=ST_CTL_SELL;
+    if(market_action!=action && (action>1u || (market_action!=255u && market_action>1u))){
+        st_ui_action_footer(action==1u?ST_CTL_QUANTITY:action,ST_CTL_BACK,0x80u);
+        market_action=action;
+    }
+#endif
     if(market_action!=action){
         if(market_action==255u)st_ui_action_footer(action?ST_CTL_QUANTITY:ST_CTL_NONE,ST_CTL_BACK,0x80u);
         else{
@@ -240,7 +252,7 @@ static void market_heading(uint8_t *packet,uint8_t selling,uint32_t credits){
 }
 static void market_hint(uint8_t selling){
     uint8_t row[ST_TEXT_COLUMNS]={0};
-    st_text_append(row,0u,selling?"SEL:Dump Hold:Profit":"LEFT/RIGHT Buy/Sell");
+    st_text_append(row,0u,selling?"SEL:Dump Hold:Profit":ST_MARKET_BUY_HINT);
     set_bkg_tiles(0u,15u,ST_TEXT_COLUMNS,1u,row);
 }
 #endif
@@ -438,3 +450,18 @@ void st_draw_goods_icons(uint8_t row,uint8_t resident) ST_TRADE_RENDER_BANKED {
     set_bkg_tiles(0u,row,1u,ST_GOODS,palette_for_good);
     VBK_REG=VBK_TILES;
 }
+
+#ifdef ST_ACHIEVEMENT_REVIEW
+/* Show only goods actually aboard on the Sell All receipt. Reserve slots 5 and 6
+ * for cool and warm cargo so the text keeps its gain/loss colors. */
+void st_draw_ledger_icons(const uint8_t *ids,uint8_t count) ST_TRADE_RENDER_BANKED {
+    uint8_t i;
+    VBK_REG=VBK_TILES;
+    set_bkg_data(TILE_COMMODITY,ST_GOODS,commodity_tiles);
+    set_bkg_palette(5u,2u,icon_palettes[0]);
+    for(i=0u;i<count;i++){
+        set_bkg_tile_xy(0u,5u+i,TILE_COMMODITY+ids[i]);
+        set_bkg_attribute_xy(0u,5u+i,palette_for_good[ids[i]]==3u?6u:5u);
+    }
+}
+#endif

@@ -23,7 +23,7 @@ def arrays(path,preview):
     lamps=set(get("title_lamp_cols")) if preview else set()
     return (get("title_patterns"),get("title_tiles"),get("title_attrs"),get("title_prompt_tiles") if preview else b"",get("title_prompt_attrs") if preview else b"",first,count,moon,lamps)
 
-def verify_art(p,expected,prompt=0,animated=True,slot=None,legacy_cue=False):
+def verify_art(p,expected,prompt=0,animated=True,slot=None,legacy_cue=False,slot_keys=False):
     patterns,tiles,attrs,pt,pa,first,count,moon,lamps=expected
     if pt:
         tiles=tiles[:320]+pt[20*prompt:20*(prompt+1)]+tiles[340:]
@@ -37,6 +37,11 @@ def verify_art(p,expected,prompt=0,animated=True,slot=None,legacy_cue=False):
             cue=bytes(ord(c)-32 for c in f"SLOT {actual_slot+1}")
             tiles=tiles[:7]+cue+tiles[13:]
             attrs=attrs[:7]+bytes([1])*6+attrs[13:]
+            if slot_keys:
+                hint=bytes(ord(c)-32 for c in "UP/DN")
+                tiles=tiles[:14]+hint+tiles[19:]
+                attrs=attrs[:14]+bytes([1])*5+attrs[19:]
+                cue+=hint
             if slot is not None:assert preview_font_active(p),"Slot cue lost the canonical thin font"
             if preview_font_active(p):
                 body,_=font_preview_data()
@@ -79,14 +84,14 @@ def verify_art(p,expected,prompt=0,animated=True,slot=None,legacy_cue=False):
     assert_speed(p)
     return columns,phase,lamp_dim
 
-def motion_frames(p,expected,preview=True,prompt=0,slot=None,legacy_cue=False):
+def motion_frames(p,expected,preview=True,prompt=0,slot=None,legacy_cue=False,slot_keys=False):
     """Share the existing complete artwork/motion gate with family titles."""
     rows=screen_lines(p)[12:]
     frames=[];glints=set();phases=set();lamp_states=set();flames=set();positions=[]
     trail=set()
     for _ in range(160 if preview else 64):
         p.tick(4,render=True)
-        cols,phase,dim=verify_art(p,expected,prompt,slot=slot,legacy_cue=legacy_cue)
+        cols,phase,dim=verify_art(p,expected,prompt,slot=slot,legacy_cue=legacy_cue,slot_keys=slot_keys)
         glints.update(cols);phases.add(phase);lamp_states.add(frozenset(dim))
         if not preview:assert screen_lines(p)[12:]==rows
         if p.memory[0xfe00+14*4]:trail.add(p.memory[0xfe01+14*4])

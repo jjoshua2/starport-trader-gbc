@@ -234,6 +234,10 @@ def fly_to_acamar(p):
     assert "Target: Acamar" in rows and "KNOWN QUEST TARGET" in rows, rows
     tap(p, "a", settle=100)
     for _ in range(40):
+        if "MONSTER DEFEATED" in screen_lines(p):
+            assert "Reward: 15000 cr" in screen_lines(p)
+            assert screen_lines(p)[17] == "A: Accept B: Back"
+            tap(p, "b")  # Leave the reward available for the report path below.
         kind, detail = wait_encounter_or_hub(p)
         if kind == "hub":
             p.tick(1200)

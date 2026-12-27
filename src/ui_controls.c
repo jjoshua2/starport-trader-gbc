@@ -21,7 +21,7 @@ static const char *const actions[ST_CTL_COUNT]={
     "Insure","End policy","Compare","Change","Special","Retry","Discard","Manage","Reset",
     "Pass","Inspect","Bribe","Surrender","Pay","Salvage","Board","Give","Meet","Drink",
     "Fly","Mission","Port","Report","Quests","Buy 1","Sell 1","File","Sign","Abandon",
-    "Install","Repair","End run","Flee"
+    "Install","Repair","End run","Flee","Skip","Bank"
 };
 static void load_caps(void){
     VBK_REG=VBK_TILES;

@@ -142,6 +142,10 @@ void st_title_art_paint(uint8_t prompt) __banked {
     /* The top-row center is clear of scenery and all animation updates.
      * Use the bank-0 font with the existing blue-white sky palette. */
     gotoxy(7u,0u);printf("SLOT %u",(unsigned)(st_sram_selected_slot()+1u));
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(14u,0u);printf("UP/DN");
+    fill_bkg_rect_attributes(14u,0u,5u,1u,1u);
+#endif
     fill_bkg_rect_attributes(7u,0u,6u,1u,1u);
     VBK_REG=VBK_TILES;
 }

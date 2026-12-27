@@ -40,6 +40,7 @@
 #include "market_profit_ui.h"
 #include "trade_dialog_ui.h"
 #include "trade_screen.h"
+#include "market_actions.h"
 #include "map_projection.h"
 #include "port_ui.h"
 #include "flight_practice.h"
@@ -57,6 +58,9 @@
 #include "ui_font.h"
 #ifdef ST_ACHIEVEMENT_REVIEW
 #include "achievement_controller.h"
+#include "pilot_ui.h"
+#include "pod_ui.h"
+#include "flight_loop.h"
 #define st_game_purchase_ship_selected st_ach_live_ship
 #define st_game_buy_equipment st_ach_live_equip
 #define st_game_dump st_ach_live_dump
@@ -349,6 +353,9 @@ static void start_new(void){
         setup_scenario_seed_valid=0u;
 #endif
         st_main_good=0;st_main_menu_item=0;st_main_tab_sell=0;st_main_ship_menu=0;st_main_ship_feedback=255;
+#ifdef ST_ACHIEVEMENT_REVIEW
+        st_loop_reset();
+#endif
         st_main_gear_category=st_main_gear_item=st_main_sell_category=st_main_gear_slot=0u;
         st_main_enc_auto=0u;
         st_main_enc_confirm=0u;st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
@@ -395,7 +402,7 @@ static void request_new_reviewed(void){
 static void request_new(void){
 #ifdef ST_ACHIEVEMENT_REVIEW
     uint8_t choice=st_main_setup_choice;
-    if(st_main_page!=PAGE_SETUP && st_choose_career()){draw();return;}
+    if(st_main_page!=PAGE_SETUP){st_begin_commander();draw();return;}
     st_refresh_setup_limits();
     if(!st_setup_valid() || choice!=st_main_setup_choice){st_main_page=PAGE_SETUP;draw();return;}
     if(choice){
@@ -442,6 +449,9 @@ static void encounter_result_audio(uint8_t act){
         st_audio_play(st_main_game.encounter.active?ST_AUDIO_CONTACT:ST_AUDIO_LAND);
     else st_audio_encounter(st_main_enc_feedback,act);
 }
+#ifndef ST_ACHIEVEMENT_REVIEW
+#define st_arrival_page() (st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB)
+#endif
 static void accept_encounter_action(uint8_t act){
     if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID){
         st_main_enc_choice=st_main_enc_feedback==ST_ENC_OUTCOME_STILL_FIGHTING?st_game_encounter_round_focus(&st_main_game,act):0u;
@@ -453,7 +463,7 @@ static void accept_encounter_action(uint8_t act){
             save_result(ST_AUDIO_LOSS);
         }else{
             if(!st_main_game.encounter.active)save_active();
-            st_main_page=st_main_game.encounter.active ? PAGE_ENCOUNTER : PAGE_HUB;
+            st_main_page=st_arrival_page();
         }
     }
     /* The result helper publishes defeat only after a successful write.
@@ -476,7 +486,11 @@ static void resolve_encounter_action(uint8_t act){
 static void enter_port_map(uint8_t local){
     st_main_quest_map_return=0u;
     st_main_page=PAGE_MAP;st_main_jump_mode=0u;st_main_map_local=local;st_map_view_reset();
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_loop_route();
+#else
     if(!route_target(st_main_game.current,st_main_target)){st_main_target=st_main_game.current;choose_target(1);}
+#endif
 }
 static void press_trade_and_travel(uint8_t key);
 #ifdef ST_ACHIEVEMENT_REVIEW
@@ -507,9 +521,27 @@ static void press(uint8_t key){
         ui_input.last_keys=joypad();st_ui_disarm(&ui_input);draw();return;
     }
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(st_main_page==PAGE_SLOT_SELECT && key==J_A){
+        if(st_select_captain()){pending_save=0u;setup_scenario_seed_valid=0u;}
+        st_main_page=PAGE_TITLE;
+        /* From the splash, fall through to the normal resume / new-game
+         * path. The secondary menu still allows selection without loading. */
+#ifdef ST_TITLE_ART_PREVIEW
+        if(st_main_title_menu || st_main_resume_failed)
+#endif
+        {st_audio_play(ST_AUDIO_CONFIRM);draw();return;}
+    }
+#endif
 #ifdef ST_TITLE_ART_PREVIEW
     if(st_main_page==PAGE_TITLE){
         if(!st_main_title_menu){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            if(key==J_UP || key==J_DOWN){
+                st_main_slot_cursor=st_sram_selected_slot();st_main_page=PAGE_SLOT_SELECT;
+                st_audio_play(ST_AUDIO_MOVE);draw();return;
+            }
+#endif
             if(key&(J_A|J_START)){
                 if(st_main_resume_failed){st_main_title_menu=1u;draw();return;}
                 key=st_main_saved_game_status?J_A:J_START;
@@ -610,6 +642,9 @@ static void press(uint8_t key){
                 save_result(ST_AUDIO_CUE_COUNT);
             }
             st_main_good=0;st_main_menu_item=0;st_main_tab_sell=0;st_main_ship_menu=0;st_main_ship_feedback=255;
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_loop_reset();
+#endif
             st_main_gear_category=st_main_gear_item=st_main_sell_category=st_main_gear_slot=0u;
             st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
             st_main_jump_mode=st_main_map_local=0u;st_main_tracked_world=ST_SYSTEMS;
@@ -638,6 +673,7 @@ static void press(uint8_t key){
         if(key & J_B){st_main_page=PAGE_TITLE;draw();return;}
         if(key & J_UP)st_main_slot_cursor=st_main_slot_cursor?st_main_slot_cursor-1u:ST_SAVE_CAREERS-1u;
         else if(key & J_DOWN)st_main_slot_cursor=(uint8_t)((st_main_slot_cursor+1u)%ST_SAVE_CAREERS);
+#ifndef ST_ACHIEVEMENT_REVIEW
         else if(key & J_A){
             if(st_main_slot_cursor!=st_sram_selected_slot()){
                 (void)st_sram_select_slot(st_main_slot_cursor);
@@ -647,14 +683,10 @@ static void press(uint8_t key){
                 st_main_setup_selection=0u;st_main_setup_difficulty=2u;
                 memset(st_main_setup_skills,5,sizeof(st_main_setup_skills));
                 st_main_setup_name[0]=0;
-#ifdef ST_ACHIEVEMENT_REVIEW
-                st_setup_next_captain();
-                setup_scenario_seed_valid=0u;
-                st_refresh_setup_limits();
-#endif
             }
             st_main_page=PAGE_TITLE;
         }
+#endif
         draw();return;
     }
     if(st_main_page==PAGE_FLIGHT_HELP){
@@ -865,6 +897,19 @@ static void press_flight(uint8_t key){
         else if(key & (J_DOWN|J_RIGHT))st_main_tip_yes=0u;
         draw();return;
     }
+#ifdef ST_ACHIEVEMENT_REVIEW
+    {
+        uint8_t action=st_loop_key(key);
+        if(action){
+            if(action==LOOP_COMMIT){
+                ST_PRECACHE_VALIDATE();
+                if(!save_active())mark_dirty();
+            }
+            if(action!=LOOP_HANDLED)draw();
+            return;
+        }
+    }
+#endif
     /* Normal map START switches scale; the global save shortcut
      * otherwise keeps its original behavior (including singularity). */
     if((key & J_START) && !(st_main_page==PAGE_MAP && !st_main_jump_mode)){
@@ -903,6 +948,9 @@ static void press_flight(uint8_t key){
         }
         else if(key & J_LEFT){st_main_roster_selected=st_main_roster_confirm=0u;st_main_roster_feedback=ST_TRADE_NONE;st_main_page=PAGE_ROSTER;}
         else if((key & J_A) && st_campaign_event(&st_main_game)!=ST_EVENT_NONE){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_offer_return=PAGE_PORT_REPORT;
+#endif
             st_main_campaign_feedback=255u;st_main_page=PAGE_SPECIAL;
         }
     }else if(st_main_page==PAGE_FLIGHT_OPTIONS){
@@ -984,6 +1032,9 @@ static void press_flight(uint8_t key){
         if(st_tracking_key(&st_main_game,key,&st_main_track_cursor,&st_main_tracked_world)){
             if(prior!=st_main_tracked_world){
                 st_map_pin(&st_main_game,st_main_tracked_world,0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+                st_main_target=st_main_game.current;
+#endif
                 st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
             }
             ST_PRECACHE_VALIDATE();st_main_page=PAGE_QUEST_LOG;
@@ -992,14 +1043,22 @@ static void press_flight(uint8_t key){
             return;
         }
     }else if(st_main_page==PAGE_SPECIAL){
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(key & J_B)st_main_page=st_offer_return;
+        else if(key==J_A && st_main_campaign_feedback!=ST_TRADE_OK){
+#else
         if(key & J_B)st_main_page=PAGE_PORT_REPORT;
         else if((key & J_A) && st_main_campaign_feedback!=ST_TRADE_OK){
+#endif
             uint8_t event=st_campaign_event(&st_main_game);
             if(event==ST_EVENT_MOON_CLAIM &&
                st_career_finish(&st_main_game,&st_main_scores,ST_CAREER_CHARTERED)){
                 save_result(ST_AUDIO_MOON);
             }else{
                 st_main_campaign_feedback=st_campaign_accept(&st_main_game);
+#ifdef ST_ACHIEVEMENT_REVIEW
+                if(st_main_campaign_feedback==ST_TRADE_OK)st_loop_pin(event);
+#endif
                 st_audio_quest(event,st_main_campaign_feedback);
                 if(st_main_campaign_feedback==ST_TRADE_OK){
                     ST_PRECACHE_VALIDATE();
@@ -1061,31 +1120,10 @@ static void press_trade_and_travel(uint8_t key){
             st_audio_result(cue,st_main_coverage_feedback==ST_TRADE_OK);
             if(st_main_coverage_feedback==ST_TRADE_OK){save_active();}
         }
-    }else if(st_main_page==PAGE_MARKET){
-#ifdef ST_MARKET_TAB_UPDATE
-        /* A lone tab key preserves the cursor, inventory and screen.
-         * Profit, chorded input and nonstandard displays use full draws. */
-        if(!st_main_market_profit && (key==J_LEFT || key==J_RIGHT ||
-           (key==J_SELECT && !st_main_tab_sell)) &&
-           !SCX_REG && !SCY_REG && !(LCDC_REG&0x28u) && !(VBK_REG&1u)){
-            st_main_tab_sell^=1u;
-            st_draw_market_prices(&st_main_game,st_main_good,st_main_tab_sell);
-            return;
-        }
-#endif
-        if(key & J_UP)st_main_good=st_main_good?st_main_good-1:ST_GOODS-1;
-        if(key & J_DOWN)st_main_good=(uint8_t)((st_main_good+1u)%ST_GOODS);
-        if(key & (J_LEFT|J_RIGHT)){st_main_tab_sell^=1u;st_main_market_profit=0u;}
-        if(key & J_B){if(st_main_market_profit)st_main_market_profit=0u;else st_main_page=PAGE_HUB;}
-        else if((key & J_SELECT) && st_main_tab_sell){
-            if(st_game_dump_limit(&st_main_game,st_main_good)){st_main_dumping=1u;st_main_quantity=1u;st_main_page=PAGE_TRADE;}
-            else{st_audio_play(ST_AUDIO_DENIED);if(key==J_SELECT)return;}
-        }else if(key & J_SELECT)st_main_tab_sell=1u;
-        else if(key & J_A){
-           st_main_dumping=0u;
-           if(st_main_max_trade_quantity()>0){st_main_quantity=1;st_main_page=PAGE_TRADE;}
-           else{st_audio_play(ST_AUDIO_DENIED);if(key==J_A)return;}
-        }
+    }else if(st_main_page==PAGE_MARKET || st_main_page==PAGE_AVERAGE){
+        uint8_t action=st_market_key(key);
+        if(action==MARKET_CHANGED)mark_dirty();
+        if(action!=MARKET_DRAW)return;
     }else if(st_main_page==PAGE_TRADE){
         uint8_t previous=st_main_quantity;
         limit=st_main_max_trade_quantity();
@@ -1106,7 +1144,7 @@ static void press_trade_and_travel(uint8_t key){
                    save_result(ST_AUDIO_LOSS);
                }else{
                    if(st_main_enc_feedback!=ST_ENC_OUTCOME_INVALID && !st_main_game.encounter.active)save_active();
-                   st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
+                   st_main_page=st_arrival_page();
                }
                /* Preserve ordinary cancel feedback; a real terminal
                 * arrival overrides even a cancelled trade proposal. */
@@ -1134,7 +1172,11 @@ static void press_trade_and_travel(uint8_t key){
                       (st_main_tab_sell?ST_AUDIO_SELL:ST_AUDIO_TRADE),rc==ST_TRADE_OK);
                   if(rc==ST_TRADE_OK){
                       mark_dirty();
+#ifdef ST_ACHIEVEMENT_REVIEW
+                      if(st_loop_trade_done()){
+#else
                       if(!st_main_dumping && st_main_tab_sell){
+#endif
                           st_main_page=PAGE_MARKET;draw();
                           st_cinematic_detail(ST_DETAIL_SOLD);return;
                       }
@@ -1193,24 +1235,14 @@ static void press_trade_and_travel(uint8_t key){
             }
             return;
         }
-    }else if(st_main_page==PAGE_AVERAGE){
-        if(key & J_B)st_main_page=PAGE_WARP;
-        else if(key & (J_UP|J_DOWN)){
-            uint8_t previous=st_main_target;
-            choose_target((key & J_UP)?0u:1u);
-            if(st_main_target==previous)return;
-            /* The new destination needs fresh quotes and a fresh voyage
-             * review; keep the comparison and navigation modes intact. */
-            st_main_warp_error=ST_TRADE_OK;
-        }
-        else if(key & (J_A|J_LEFT|J_RIGHT)){
-            st_main_average_difference^=1u;st_main_game.preferences^=ST_PREF_PRICE_DIFF;mark_dirty();
-            st_update_average_prices(&st_main_game,st_main_average_difference);
-            return;
-        }else return;
     }else if(st_main_page==PAGE_WARP){
         if(key & J_B)st_main_page=PAGE_MAP;
-        else if(key & J_SELECT){st_main_average_difference=(uint8_t)((st_main_game.preferences&ST_PREF_PRICE_DIFF)!=0u);st_main_page=PAGE_AVERAGE;}
+        else if(key & J_SELECT){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            st_market_from_route=1u;
+#endif
+            st_main_average_difference=(uint8_t)((st_main_game.preferences&ST_PREF_PRICE_DIFF)!=0u);st_main_page=PAGE_AVERAGE;
+        }
         else if(key & J_A){
             uint8_t rc,engine=st_main_jump_mode?ST_AUDIO_SINGULARITY:ST_AUDIO_WARP;
 #ifndef ST_HUB_RESIDENT_REFERENCE
@@ -1221,7 +1253,7 @@ static void press_trade_and_travel(uint8_t key){
             st_local_cache_reset();
 #endif
 #ifdef ST_ACHIEVEMENT_REVIEW
-            rc=st_ach_live_travel(&st_main_game,st_main_target,st_main_jump_mode,st_main_warp_error==ST_TRAVEL_WILD_UNARMED);
+            rc=st_loop_launch();
 #else
             rc=st_main_warp_error==ST_TRAVEL_WILD_UNARMED ? st_game_travel_dismiss_wild(&st_main_game,st_main_target,st_main_jump_mode) :
                 st_main_jump_mode ? st_game_singularity(&st_main_game,st_main_target) : st_game_travel(&st_main_game,st_main_target);
@@ -1239,13 +1271,16 @@ static void press_trade_and_travel(uint8_t key){
                     draw();return;
                 }
                 st_main_jump_mode=st_main_map_local=0u;
-                st_main_page=st_main_game.encounter.active?PAGE_ENCOUNTER:PAGE_HUB;
                 st_main_enc_choice=0u;st_main_enc_good=0u;st_main_enc_feedback=ST_ENC_OUTCOME_ADVANCED;
+                st_main_page=st_arrival_page();
                 st_main_target=st_main_game.current;
                 /* Save the generated voyage/contact before player input. */
                 save_active();
                 st_main_drawn_encounter_round=0;
                 st_main_arrival_frames=st_cinematic_reduced_motion() ? 0u : ST_CINEMATIC_DURATION;
+#ifdef ST_ACHIEVEMENT_REVIEW
+                if(st_main_arrival_frames && st_loop_short_visit())st_main_arrival_frames=12u;
+#endif
                 st_audio_play(st_main_arrival_frames?engine:arrival_cue(engine));
             }
             else {
@@ -1457,6 +1492,7 @@ static uint8_t port_exit_allowed(void){
     case PAGE_FLIGHT_OPTIONS:case PAGE_EQUIPMENT_OVERVIEW:
     case PAGE_SERVICE:case PAGE_SERVICE_TIP:
 #ifdef ST_ACHIEVEMENT_REVIEW
+    case PAGE_QUICK:case PAGE_SELL_ALL:case PAGE_SWAP:
     case PAGE_FRONTIER:case PAGE_LEGACY:
 #endif
         return 1u;
@@ -1465,6 +1501,16 @@ static uint8_t port_exit_allowed(void){
     default:return 0u;
     }
 }
+#ifdef ST_ACHIEVEMENT_REVIEW
+static void pod_frame(uint8_t hit){
+    uint8_t update=st_pod_poll(hit);
+    if(update){
+        if(update==ST_POD_SAVE && !save_active())mark_dirty();
+        draw();
+        ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+    }
+}
+#endif
 void st_main_loop(void) ST_MAIN_BANKED {
     DISPLAY_ON;
 #if defined(ST_ALWAYS_DOUBLE_SPEED) && defined(ST_FORCE_NORMAL_SPEED)
@@ -1553,6 +1599,11 @@ void st_main_loop(void) ST_MAIN_BANKED {
             }
         }
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+        else if(st_main_page==PAGE_POD){
+            pod_frame(hit);
+        }
+#endif
         else if(st_main_page==PAGE_ENCOUNTER && st_main_enc_auto){
             uint8_t decision=st_auto_poll(&st_main_game,st_main_enc_auto,keys,hit,&st_main_enc_feedback);
             if(decision==ST_AUTO_STOP){
@@ -1568,7 +1619,12 @@ void st_main_loop(void) ST_MAIN_BANKED {
                 st_ui_disarm(&ui_input);
             }
         }else if(st_main_page==PAGE_FLIGHT_HELP && (training=st_practice_poll(keys,hit))){
-            if(training==2u){draw();ui_input.last_keys=joypad();st_ui_disarm(&ui_input);}
+            if(training==2u){
+#ifdef ST_ACHIEVEMENT_REVIEW
+                if(st_first_flight)st_finish_intro();
+#endif
+                draw();ui_input.last_keys=joypad();st_ui_disarm(&ui_input);
+            }
         }else if(hit){
             uint8_t previous_page=st_main_page;
             press(hit);

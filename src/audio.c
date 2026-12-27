@@ -183,6 +183,13 @@ static const STFx moon[] = {
     GAP(2), BELL(A5,5,0x33), BELL(D5,12,0x35)
 };
 
+#if defined(ST_ACHIEVEMENT_REVIEW) || defined(ST_ACHIEVEMENT_UI_FIXTURE)
+/* Original rising achievement fanfare, on the separate effects channel. */
+static const STFx achievement[] = {
+    BELL(C5,5,0x62), BELL(E5,5,0x62), BELL(G5,5,0x62), BELL(C6,14,0x64)
+};
+#endif
+
 typedef struct {
     const STFx *notes;
     uint8_t count, length, envelope, polynomial;
@@ -235,13 +242,6 @@ static void fire_step(void) NONBANKED {
 static void tick_effect(void) NONBANKED {
     if (remaining && !--remaining) fire_step();
 }
-
-#if defined(ST_ACHIEVEMENT_REVIEW) || defined(ST_ACHIEVEMENT_UI_FIXTURE)
-/* Original rising achievement fanfare, on the separate effects channel. */
-static const STFx achievement[] = {
-    BELL(C5,5,0x62), BELL(E5,5,0x62), BELL(G5,5,0x62), BELL(C6,14,0x64)
-};
-#endif
 
 /* Hardware-length noise layers in 256 Hz ticks. */
 #define CUE(n,l,e,p) {n, sizeof(n)/sizeof(STFx), l, e, p}

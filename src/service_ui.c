@@ -528,7 +528,15 @@ static void terminal_hud(const STGame *g,uint8_t retained){
     (void)retained;
     hub_text_at(0u,0u,st_system_names[g->current],0u);
 #endif
-    gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    /* Keep the marker separate from both the port and the day. */
+    if(g->career_extension[ST_QUEST_PIN_BYTE]){
+        set_bkg_tile_xy(10u,0u,'Q'-' ');
+        gotoxy(12u,0u);
+        printf(g->days<10000u?"Day %u":"D %u",(unsigned)g->days);
+    }else
+#endif
+    {gotoxy(11u,0u);printf("Day %u",(unsigned)g->days);}
     set_bkg_data(213u,1u,credit_glyph);
     set_bkg_tile_xy(0u,1u,213u);
     gotoxy(1u,1u);amount(g->credits);

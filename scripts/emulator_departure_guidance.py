@@ -141,14 +141,22 @@ class Departure:
             row = 15 if local else 14
             assert rows[row] == ("NO ROUTES IN RANGE" if self.baseline else "Fuel below range"), rows
             assert rows[row + 1] == ("" if self.baseline else hint), rows
-            assert rows[17] == ("B: PORT" if local and self.baseline else "B: Back"), rows
+            shortcut = "st_loop_key" in self.names
+            expected = "B: PORT" if local and self.baseline else "B: Back"
+            if shortcut:
+                expected = "A: Refuel B: Back" if local else "A: Service B: Back"
+            assert rows[17] == expected, rows
             self.capture(label + "-blocked")
             for key in ("up", "down", "a"):
                 self.tap(key)
                 self.unchanged()
+            if shortcut:
+                assert self.value("page") == 44 and self.value("service_choice") == 0
+                self.tap("b"); self.unchanged()
+                assert self.value("page") == MAP
             self.tap("b")
             assert self.value("page") == HUB
-        self.record["checks"].append("Both blocked charts show exact contextual text; denied navigation/A preserves full game and SRAM")
+        self.record["checks"].append("Both blocked charts show exact contextual text; navigation and viewing service preserve full game and SRAM")
 
     def blocked_voyage(self, hint, debt=False, label="voyage"):
         self.tap("right")
@@ -159,9 +167,13 @@ class Departure:
         assert rows[11] == f"Need cash: {target['required_cash']}"
         assert rows[13] == ("DEBT LIMIT: NO WARP" if debt else "CANT PAY TRIP COSTS"), rows
         assert rows[14] == ("" if self.baseline else hint), rows
-        assert rows[15:18] == ["Voyage blocked", "SELECT: AVG PRICES", "B: Back"], rows
+        shortcut = debt and "st_loop_key" in self.names
+        assert rows[15:18] == ["Voyage blocked", "SELECT: AVG PRICES", "A: Bank B: Back" if shortcut else "B: Back"], rows
         self.capture(label + "-blocked")
         self.tap("a")
+        if shortcut:
+            assert self.value("page") == 16
+            self.unchanged(); self.tap("b")
         assert screen_lines(self.p) == rows
         self.unchanged()
         self.tap("b"); self.tap("b")

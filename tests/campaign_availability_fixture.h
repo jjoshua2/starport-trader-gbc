@@ -9,12 +9,78 @@
 #include "crew.h"
 #include "career.h"
 #include "save_codec.h"
+#include "map_projection.h"
 #include <stdio.h>
 #include <string.h>
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "flight_loop_fixture.h"
+#endif
+
+/* Find a real, quiet one-hop route to a generated medicine offer. The
+ * emulator flies it, including the normal encounter, landing and save code. */
+static int st_test_offer_route(STGame *g,int full){
+    uint32_t seed;
+    uint8_t world,origin;
+    STGame trial;
+    for(seed=1u;seed<=128u;seed++){
+        if(!st_game_new(g,seed,2u))continue;
+        if(full){
+            g->cargo[ST_GOOD_WATER]=st_game_cargo_bays(g);
+            g->cost_basis[ST_GOOD_WATER]=10UL*g->cargo[ST_GOOD_WATER];
+        }
+        for(world=0u;world<ST_SYSTEMS;world++){
+            g->current=world;
+            if(st_campaign_event(g)!=ST_EVENT_MEDICINE_PICKUP)continue;
+            for(origin=0u;origin<ST_SYSTEMS;origin++){
+                g->current=origin;
+                if(origin==world || st_map_next_target(g,origin,1u)!=world)continue;
+                trial=*g;
+                st_game_mark_visited(&trial,origin);st_game_quotes(&trial);
+                if(st_game_travel(&trial,world)==ST_TRADE_OK && !trial.encounter.active &&
+                   trial.current==world && st_campaign_event(&trial)==ST_EVENT_MEDICINE_PICKUP &&
+                   (st_campaign_accept_status(&trial,ST_EVENT_MEDICINE_PICKUP)!=ST_TRADE_OK)==full)return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* Choose the first quiet hop to an actual pod vendor (or a low-tech
+ * destination for the negative case). No live RAM or world edits. */
+static int st_test_pod_route(STGame *g,const char *kind){
+    STGame trial;
+    uint8_t world,origin,low=(uint8_t)!strcmp(kind,"pod-low");
+    uint32_t seed;
+    for(seed=1u;seed<=128u;seed++){
+        if(!st_game_new(g,seed,2u))continue;
+        g->credits=!strcmp(kind,"pod-below")?19999UL:20000UL;
+        g->services.escape_pod=(uint8_t)!strcmp(kind,"pod-ready");
+        if(!strcmp(kind,"pod-last"))g->career_extension[ST_POD_TIP_BYTE]=1u;
+        if(!strcmp(kind,"pod-wait"))g->career_extension[ST_POD_TIP_BYTE]=2u;
+        if(!strcmp(kind,"pod-muted"))g->career_extension[ST_POD_TIP_BYTE]=ST_POD_MUTED;
+        for(origin=0u;origin<ST_SYSTEMS;origin++){
+            g->current=origin;
+            world=st_map_next_target(g,origin,1u);
+            if(world==origin || (g->galaxy.systems[world].market.tech<4u)!=low)continue;
+            trial=*g;
+            st_game_mark_visited(&trial,origin);st_game_quotes(&trial);
+            if(st_game_travel(&trial,world)==ST_TRADE_OK && !trial.encounter.active &&
+               trial.current==world && !st_campaign_event(&trial) &&
+               trial.credits==g->credits)return 1;
+        }
+    }
+    return 0;
+}
 
 static int st_test_campaign_availability_setup(STGame *g,const char *kind){
     uint8_t event,world,i,blocked;
     uint32_t seed,price;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!strncmp(kind,"loop-",5u))return st_test_loop_route(g,kind);
+#endif
+    if(!strncmp(kind,"pod-",4u))return st_test_pod_route(g,kind);
+    if(!strcmp(kind,"flight") || !strcmp(kind,"flight-full"))
+        return st_test_offer_route(g,!strcmp(kind,"flight-full"));
     if(!st_game_new(g,83837UL,2u))return 0;
     if(!strcmp(kind,"jarek") || !strcmp(kind,"jarek-no-berth") || !strcmp(kind,"jarek-passenger")){
         /* Same generated Montor offer and hull purchase as --campaign-jarek. */
@@ -164,6 +230,17 @@ static int st_test_campaign_availability_command(int argc,char **argv){
 #endif
     if(argc!=2 || strncmp(argv[1],"--campaign-available-",21u))return -1;
     kind=argv[1]+21u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!strcmp(kind,"loop-info")){
+        if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
+        printf("%u %lu %u %u %u %u %u %u %u %d %u %u\n", (unsigned)g.current,
+            (unsigned long)g.credits,(unsigned)g.cargo[0],(unsigned)g.cargo[2],
+            (unsigned)g.preferences,(unsigned)g.combat_options,(unsigned)g.career_extension[ST_LOOP_OPTIONS],
+            (unsigned)g.career_extension[ST_QUEST_PIN_BYTE],(unsigned)g.campaign.medicine,(int)g.weapon[0],
+            (unsigned)g.fuel,(unsigned)g.days);
+        return 0;
+    }
+#endif
     if(!strcmp(kind,"game") || !strcmp(kind,"settled")){
         if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
         if(!strcmp(kind,"settled")){
@@ -200,7 +277,22 @@ static int st_test_campaign_availability_command(int argc,char **argv){
                 (int)g.police_score,(unsigned)g.campaign.moon_bought);
             return 0;
         }
-        if(!strcmp(kind,"accept"))status=st_campaign_accept(&g);
+        if(!strcmp(kind,"accept")){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            uint8_t event=st_campaign_event(&g);
+#endif
+            status=st_campaign_accept(&g);
+#ifdef ST_ACHIEVEMENT_REVIEW
+            /* Independent expectations for the disclosed goals in these fixtures. */
+            if(status==ST_TRADE_OK)switch(event){
+            case ST_EVENT_JAREK_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_JAREK;break;
+            case ST_EVENT_MEDICINE_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_MEDICINE;break;
+            case ST_EVENT_WILD_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_WILD;break;
+            case ST_EVENT_MOON_SALE:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_MOON;break;
+            case ST_EVENT_REACTOR_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_REACTOR;break;
+            }
+#endif
+        }
         else if(!strcmp(kind,"sell-water"))status=st_game_sell(&g,ST_GOOD_WATER,1u);
         else status=st_game_sell_equipment(&g,!strcmp(kind,"sell-shield")?ST_EQUIP_SHIELD:
             !strcmp(kind,"sell-gadget")?ST_EQUIP_GADGET:ST_EQUIP_WEAPON,0u);

@@ -20,6 +20,9 @@
 void st_draw_market_prices(const STGame *game,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED;
 void st_move_market_cursor(const STGame *game,uint8_t previous,uint8_t selected,uint8_t selling) ST_TRADE_RENDER_BANKED;
 void st_draw_trade_icon(uint8_t commodity) ST_TRADE_RENDER_BANKED;
+#ifdef ST_ACHIEVEMENT_REVIEW
+void st_draw_ledger_icons(const uint8_t *ids,uint8_t count) ST_TRADE_RENDER_BANKED;
+#endif
 void st_draw_goods_icons(uint8_t row,uint8_t resident) ST_TRADE_RENDER_BANKED;
 enum { ST_TRADE_TONE_BUY, ST_TRADE_TONE_SELL, ST_TRADE_TONE_CAUTION };
 void st_trade_dialog_accent(uint8_t tone) ST_TRADE_RENDER_BANKED;

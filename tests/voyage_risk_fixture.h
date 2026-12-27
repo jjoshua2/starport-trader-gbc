@@ -17,6 +17,9 @@ typedef struct {
 } STTestVoyageRisk;
 static const STTestVoyageRisk st_test_voyage_cases[]={
     {"low",10u,0u,0u,0u,0u},
+    {"pod-cost",10u,0u,0u,0u,0u},
+    {"pod-below",10u,0u,0u,0u,0u},
+    {"pod-ready",10u,0u,0u,0u,0u},
     {"high",0u,0u,0u,0u,0u},
     {"wide",2u,0u,0u,0u,0u},
     {"blasters",12u,1u,0u,0u,0u},
@@ -80,6 +83,10 @@ static int st_test_voyage_setup(STGame *g,const STTestVoyageRisk *c,uint32_t *st
         if(target==ST_SYSTEMS)continue;
         *start_seed=seed;
         g->credits=(c->edge&ST_VOYAGE_INTEREST)?100u:20000u;
+        /* Same journey as low (20,000 without a pod), varying only cash or coverage. */
+        if(!strcmp(c->name,"pod-cost"))g->credits=2000u;
+        if(!strcmp(c->name,"pod-below"))g->credits=19999u;
+        if(!strcmp(c->name,"pod-ready"))g->services.escape_pod=1u;
         g->debt=(c->edge&ST_VOYAGE_DEBT)?100001UL:(c->edge&ST_VOYAGE_INTEREST)?100000UL:0u;
         if(c->edge&ST_VOYAGE_REACTOR){
             g->cargo_quests.locations[ST_REACTOR_OFFER]=ST_EVENT_NO_LOCATION;
@@ -109,11 +116,11 @@ static int st_test_voyage_state(const STGame *g){
     scenario=g->galaxy.scenario;
 #endif
     printf("{\"bytes\":%u,\"current\":%u,\"origin\":\"%s\",\"credits\":%lu,\"debt\":%lu,"
-           "\"fuel\":%u,\"capacity\":%u,\"services\":%lu,\"fuel_price\":%u,\"scenario\":%u,"
+           "\"fuel\":%u,\"capacity\":%u,\"services\":%lu,\"pod\":%u,\"fuel_price\":%u,\"scenario\":%u,"
            "\"reactor\":%u,\"wild\":%u,\"jump\":%u,\"cargo\":[%u,%u],\"worlds\":[",
         (unsigned)sizeof(*g),(unsigned)g->current,st_system_names[g->current],
         (unsigned long)g->credits,(unsigned long)g->debt,(unsigned)g->fuel,(unsigned)st_game_fuel_tanks(g),
-        (unsigned long)st_game_next_service_cost(g),(unsigned)st_game_fuel_cost(g),(unsigned)scenario,
+        (unsigned long)st_game_next_service_cost(g),(unsigned)g->services.escape_pod,(unsigned)st_game_fuel_cost(g),(unsigned)scenario,
         (unsigned)g->cargo_quests.reactor,(unsigned)g->wild.status,(unsigned)jump,
         (unsigned)g->cargo[ST_GOOD_BLASTERS],(unsigned)g->cargo[ST_GOOD_CRYSTALS]);
     for(i=0u;i<ST_SYSTEMS;i++){
@@ -154,6 +161,12 @@ static int st_test_voyage_risk_command(int argc,char **argv){
     if(!strcmp(kind,"game")){
         if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
         return fwrite(&g,1,sizeof(g),stdout)==sizeof(g)?0:1;
+    }
+    if(!strcmp(kind,"reminder")){
+        if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
+        printf("%u %lu %u\n",(unsigned)g.career_extension[ST_POD_TIP_BYTE],
+               (unsigned long)g.credits,(unsigned)g.services.escape_pod);
+        return 0;
     }
     if(!strcmp(kind,"state") || !strncmp(kind,"travel-",7u)){
         if(fread(&g,1,sizeof(g),stdin)!=sizeof(g))return 1;

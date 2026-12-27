@@ -79,9 +79,10 @@ static int st_test_average_command(int argc,char **argv){
 #endif
     if(argc!=2 || strncmp(argv[1],"--average-browse-",17u))return -1;
     kind=argv[1]+17u;
-    if(!strcmp(kind,"state") || !strcmp(kind,"game")){
+    if(!strcmp(kind,"state") || !strcmp(kind,"game") || !strcmp(kind,"buy-water")){
         if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
         if(!strcmp(kind,"state"))return st_test_average_state(&g);
+        if(!strcmp(kind,"buy-water") && st_game_buy(&g,ST_GOOD_WATER,1u)!=ST_TRADE_OK)return 1;
         return fwrite(&g,1,sizeof(g),stdout)==sizeof(g)?0:1;
     }
     if(strcmp(kind,"route") && strcmp(kind,"fuel") && strcmp(kind,"wormhole") &&

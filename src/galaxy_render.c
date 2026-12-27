@@ -396,7 +396,11 @@ static void draw_map_target(const STGame *g,uint8_t selected,uint8_t jump,
         gotoxy(0,14);printf("%s",guidance.reason);
         map_hint(15u,guidance.hint);
         if(known){gotoxy(0,16);printf("Q: Quest dest.");}
+#ifdef ST_ACHIEVEMENT_REVIEW
+        st_ui_action_footer(g->fuel<st_game_fuel_tanks(g)?ST_CTL_SERVICE:ST_CTL_NONE,ST_CTL_BACK,0x80u);
+#else
         st_ui_action_footer(ST_CTL_NONE,ST_CTL_BACK,0x80u);
+#endif
     }
 }
 
@@ -642,8 +646,18 @@ void st_draw_average_prices(const STGame *g,uint8_t target,uint8_t difference) S
 #ifndef ST_ACHIEVEMENT_REVIEW
 #undef port_price
 #endif
+#ifdef ST_ACHIEVEMENT_REVIEW
+    gotoxy(0,15);printf("* Below avg L/R: +/-");
+    gotoxy(0,16);printf("Free:%u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+    gotoxy(8,16);printf("SEL:Buy here");
+#else
     gotoxy(0,15);printf("* Buy below average");
     gotoxy(0,16);printf("Free bays: %u",(unsigned)(st_game_cargo_bays(g)-st_game_hold(g)));
+#endif
     st_draw_goods_icons(5u,0u);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    st_ui_action_footer(ST_CTL_ROUTE,ST_CTL_BACK,7u);
+#else
     st_ui_action_footer(ST_CTL_PRICES,ST_CTL_BACK,7u);
+#endif
 }

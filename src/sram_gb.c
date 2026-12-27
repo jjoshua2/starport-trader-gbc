@@ -52,6 +52,13 @@ uint8_t st_sram_selected_slot(void) __nonbanked {return selected_slot;}
 #define ST_TRAINING_COMPLETE 0xa5u
 typedef char st_training_fits[(2u*ST_SAVE_SLOT_BYTES<=ST_SRAM_TRAINING_OFFSET)?1:-1];
 static uint8_t training_earned(void){return ST_SRAM_BASE[ST_SRAM_TRAINING_OFFSET]==ST_TRAINING_COMPLETE;}
+uint8_t st_sram_has_training(void) __banked {
+    uint8_t result;
+    ENABLE_RAM; SWITCH_RAM(selected_slot);
+    result=training_earned();
+    DISABLE_RAM;
+    return result;
+}
 uint8_t st_sram_training_complete(uint8_t expected_slot) __banked {
     uint8_t result;
     if(expected_slot!=selected_slot)return 0u;

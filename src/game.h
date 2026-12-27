@@ -49,6 +49,10 @@
 #define ST_COMBAT_OPTIONS_MASK 15u
 enum { ST_AUTO_PAUSE_NONE,ST_AUTO_PAUSE_HULL,ST_AUTO_PAUSE_SHIELD,ST_AUTO_PAUSE_HEAVY };
 #define ST_PREF_DEFAULT (ST_PREF_IGNORE_POLICE|ST_PREF_LOAN_REMIND)
+/* Per-career landing reminder. Older cartridges leave this byte zero. */
+#define ST_POD_TIP_BYTE 3u
+#define ST_POD_SNOOZE 10u
+#define ST_POD_MUTED 255u
 #define ST_SERVICE_TIP_BYTE 0u
 #define ST_QUEST_PIN_BYTE 2u /* stable objective ID, zero in earlier saves */
 #ifdef ST_ACHIEVEMENT_REVIEW

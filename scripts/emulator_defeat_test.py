@@ -63,6 +63,10 @@ def splash_state(p):
     # map cells, and immutable prompt glyphs in their actual VRAM bank.
     top=bytes(p.memory[0,0x9800:0x9814])
     cue=top!=tiles[:20]
+    slot_hint=bytes(ord(c)-32 for c in "UP/DN")
+    if cue and top[14:19]==slot_hint:
+        tiles=tiles[:14]+slot_hint+tiles[19:]
+        attrs=attrs[:14]+bytes([1])*5+attrs[19:]
     if cue and (top[:7]!=tiles[:7] or top[13:]!=tiles[13:20] or splash_slot(p) is None):return None
     prompt=bytes(p.memory[0,0x9a00:0x9a14])
     for index,state in enumerate(("empty","active","result","unreadable")):
@@ -233,8 +237,11 @@ def terminal_hud(p):
     # rows below are reconstructed from these, never from game memory.
     def text(x,y,n):
         return read_console_span(p,y,x,n).strip()
-    name=text(0,0,11)
+    pinned = text(10,0,1) == "Q"
+    name=text(0,0,10 if pinned else 11)
     day=text(11,0,9)
+    if pinned and re.fullmatch(r"D \d{5}", day):
+        day="Day "+day[2:]
     credits=text(1,1,8)
     cargo=text(9,1,11)
     if p.memory[0,0x9820]!=213 or text(0,2,4)!="FUEL" or text(10,2,4)!="HULL":return None
@@ -578,7 +585,8 @@ def screen_lines(emulator):
             keys=graphical_footer(emulator,preview,y)
             if keys:rows[y]=keys
     if rows[0]=="CAPTAIN SETTINGS":
-        rows[1]=read_console_span(emulator,1,0,10,preview).strip()
+        if emulator.memory[1,0x9820+10]&8:
+            rows[1]=read_console_span(emulator,1,0,10,preview).strip()
         for y in range(4,15):
             off=0x9800+32*y+17
             badge=tuple(emulator.memory[0,off:off+3])
