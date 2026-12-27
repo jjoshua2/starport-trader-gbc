@@ -79,26 +79,46 @@ uint8_t st_exchange(STGame *g,uint8_t cat,uint8_t slot,uint8_t item,STSwapQuote 
  * from the search list, and test wormholes only from actual entrances. */
 uint8_t st_quest_hop(const STGame *g,uint8_t goal) ST_GAME_BANKED {
     uint8_t first[ST_SYSTEMS],queue[ST_SYSTEMS],next[ST_SYSTEMS+1u];
-    uint8_t i,from,to,prev,head=0u,tail=1u,tank,range,gate;
+    uint8_t reachable[ST_MAP_REACHABLE_BYTES];
+    uint8_t i,bits,from,to,prev,head=0u,tail=0u,tank,gate;
     const STSystem *worlds=g->galaxy.systems;
     if(goal>=ST_SYSTEMS || goal==g->current)return ST_SYSTEMS;
     if(st_map_is_reachable(g,goal))return goal;
     tank=st_game_fuel_tanks(g);
-    queue[0]=g->current;next[ST_SYSTEMS]=0u;
-    for(i=0;i<ST_SYSTEMS;i++)next[i]=i+1u;
-    next[g->current?g->current-1u:ST_SYSTEMS]=g->current+1u;
+    /* Reuse the chart's optimized range scan. A two-leg path is optimal
+     * here and needs neither the unvisited list nor a second full scan. */
+    if(!st_map_reachable_set(g,reachable))return ST_SYSTEMS;
+    for(i=0u;i<ST_MAP_REACHABLE_BYTES;i++){
+        bits=reachable[i];to=i*8u;
+        while(bits){
+            if(bits&1u){
+                if(st_within_travel_range(&worlds[to],&worlds[goal],tank) ||
+                   st_is_wormhole_route(&g->galaxy,to,goal))return to;
+                first[to]=to;queue[tail++]=to;
+            }
+            bits>>=1;to++;
+        }
+    }
+    /* The chart bitset was consumed in index order, so a single walk
+     * excludes the entire first frontier from later expansion. */
+    prev=ST_SYSTEMS;from=0u;
+    for(i=0u;i<ST_SYSTEMS;i++){
+        if(i==g->current)continue;
+        if(from<tail && queue[from]==i){from++;continue;}
+        next[prev]=i;prev=i;
+    }
+    next[prev]=ST_SYSTEMS;
     while(head<tail){
         from=queue[head++];
-        range=from==g->current?g->fuel:tank;
         for(gate=0u;gate<ST_WORMHOLES && g->galaxy.wormholes[gate]!=from;gate++){}
         prev=ST_SYSTEMS;
         while((to=next[prev])!=ST_SYSTEMS){
             const STSystem *a=&worlds[from],*b=&worlds[to];
-            if(((uint8_t)(a->x+range-b->x)<=2u*range &&
-                (uint8_t)(a->y+range-b->y)<=2u*range &&
-                st_within_travel_range(a,b,range)) ||
+            if(((uint8_t)(a->x+tank-b->x)<=2u*tank &&
+                (uint8_t)(a->y+tank-b->y)<=2u*tank &&
+                st_within_travel_range(a,b,tank)) ||
                (gate<ST_WORMHOLES && st_is_wormhole_route(&g->galaxy,from,to))){
-                first[to]=from==g->current?to:first[from];
+                first[to]=first[from];
                 if(to==goal)return first[to];
                 queue[tail++]=to;
                 next[prev]=next[to];
