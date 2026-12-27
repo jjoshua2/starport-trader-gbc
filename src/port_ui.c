@@ -279,6 +279,12 @@ void st_draw_flight_options(const STGame *game,uint8_t selected) __banked {
     VBK_REG=VBK_ATTRIBUTES;
     set_bkg_data(32u,sizeof(switches_tiles)/16u,switches_tiles);
     VBK_REG=VBK_TILES;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    fill_bkg_rect_attributes(0u,1u,20u,1u,0u);
+    VBK_REG=VBK_TILES;
+    fill_bkg_rect(0u,1u,20u,1u,0u);
+    gotoxy(2,1);printf("START: Quick Play");
+#endif
     gotoxy(2,2);printf("Select: Combat");
     gotoxy(0,3);printf("FLIGHT OPTIONS");
     st_ui_color_row(0u,ST_UI_HEADING);

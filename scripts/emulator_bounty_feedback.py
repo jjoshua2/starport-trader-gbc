@@ -218,6 +218,13 @@ class Check:
                 text = f"Bounty +{paid} cr" if paid and not baseline else "Opponent defeated"
                 row = 12 if end["active"] else 6
                 compact = not end["active"] and not baseline
+                if not baseline and "st_loop_land" in names and name in ("other-monster", "other-dragonfly", "other-scarab"):
+                    # A claimable reward now precedes the landing receipt.
+                    wait(lambda: value("st_main_page") in (33, 1) and value("st_main_enc_feedback") == 3)
+                    p.tick(40 * self.scale, render=False)
+                    if value("st_main_page") == 33:
+                        assert screen_lines(p)[17] == "A: Accept B: Back"
+                        tap("b")
                 wait(lambda: value("st_main_enc_feedback") == 3 and
                      read_console_span(p, row, width=len(text)) == text)
                 p.tick(30 * self.scale, render=False)

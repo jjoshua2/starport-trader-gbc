@@ -213,6 +213,8 @@ class Offer:
             assert self.value("page")==MARKET and self.value("good")==0
             assert self.value("tab_sell")==0
             self.tap("right"); self.tap("a")
+            if "st_loop_key" in self.names and self.value("quantity") > 1:
+                self.tap("select")
             assert self.value("page")==TRADE and self.value("quantity")==1
             expected=self.api("sell-water",self.game)
         else:

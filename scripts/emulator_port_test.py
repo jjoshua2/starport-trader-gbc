@@ -136,8 +136,11 @@ def check_port_report(emulator):
         current=screen_lines(emulator)
         assert attrs(0)==attrs(3)==bytes([1])*20 and attrs(17)==bytes([3])*20
         assert attrs(1)[:10]==bytes(10) and attrs(2)==bytes(20)
-        assert set(attrs(1)[10:])=={10,12}
-        assert len(emulator.screen.image.crop((80,8,160,16)).getcolors())>=6
+        if options[1]=="START: Quick Play":
+            assert attrs(1)==bytes(20)
+        else:
+            assert set(attrs(1)[10:])=={10,12}
+            assert len(emulator.screen.image.crop((80,8,160,16)).getcolors())>=6
         assert attrs(16)==bytes([2])*20
         for i,row in enumerate(current[4:16]):
             y=i+4

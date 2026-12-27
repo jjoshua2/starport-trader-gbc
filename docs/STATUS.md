@@ -11,9 +11,24 @@ The existing profile token handles completed training. Skip is temporary
 and the on-cartridge layout is unchanged.
 
 Select connects Buy and Average Prices in both directions. Purchases
-use local stock and prices. A new eligible quest appears on landing.
-B leaves it available in Port Report. Shops, hand-ins and blocked offers
-remain there. The Bank and defeat screen explain pods. A landing card
+use local stock and prices. A reviews the displayed route and a second
+A launches. On landing the market prioritises sellable cargo, proposes
+full stacks and returns to Buy after the last sale. Start opens Sell All
+with actual credits, losses and unquoted stacks shown before confirmation.
+The same button on an eligible full gear slot opens a trade-in review.
+Bank and Service shortcuts return to the blocked transaction or chart.
+
+Quick Play is optional in Flight Options. Career extension byte 4 stores
+the short repeat arrival and single-unit sale preferences. Both are
+independently adjustable. Default repeat arrivals take 48 frames and
+short ones take 12. Prior saves retain the longer arrival. The previous
+port and last purchase are remembered for this session.
+
+New eligible quests, deliveries, clues and rewards appear on landing.
+B leaves them available in Port Report. Known objectives can suggest
+the next hop along a short route. The chart uses current fuel on the
+first leg and full range on later legs. Shops and blocked offers remain
+in the report. The Bank and defeat screen explain pods. A landing card
 offers a pod only at eligible ports with at least 20,000 spendable credits.
 Quest offers and urgent arrivals take priority. B snoozes for ten
 successful voyages. Select then A silences this career's alert. Both
@@ -31,7 +46,11 @@ to an antidote offer with and without room. Pod checks cover the credit
 threshold, vendor availability, held buttons, the tenth flight, mute,
 purchase, rescue, skipping and reduced motion. A separate PyBoy transfer
 test restored a full 32 KiB save from the previous PR #586 build and
-matched all four careers byte for byte. Hardware checks are pending.
+matched all four careers byte for byte. The Orias–Pollux emulator trip
+returns 128 credits ahead after refuelling twice. Separate runs exercised
+individual stacks and bulk sale, Quick Play, a losing sale, retained
+cargo, a gear swap and a held button through a Japori delivery.
+Hardware checks are pending.
 
 ## Flight School and landing messages
 

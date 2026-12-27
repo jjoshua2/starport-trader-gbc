@@ -14,6 +14,19 @@ replace the physical checks below.
   with B and check that A still resumes the original captain.
 - [ ] Use Select on Buy, compare two destinations and return to Buy.
   Open prices from Navigator, buy locally and back out to the same route.
+- [ ] From Buy, check the price gap with Left/Right. Buy two stacks locally.
+  Press Select, A and A to review and launch. Check Sell, individual
+  quantities, automatic cursor advance and the return to Buy. Try Start
+  on Sell, cancel and reopen. Verify loss and KEEP indicators before A.
+  Confirm the previous port is offered for the return flight.
+- [ ] Press Select, Up and Start at port. Check Quick Play, both individual
+  options and the shorter repeat arrival. Reboot and check sibling slots.
+- [ ] Check a full hold, prohibitive debt and an empty tank. Use the
+  relevant Sell, Bank and Service shortcuts. Back out to the original
+  route. Review a full-slot trade-in, cancel, try a poor captain and
+  check both gear and cash before confirming an affordable exchange.
+- [ ] Check a pinned multi-hop route and the final delivery or reward.
+  Back out and reopen the event. Claim once and check the saved quest.
 - [ ] Hold A through a landing with a new quest. Check that only a
   fresh A accepts. Try B and reopen via Select then A. Repeat with
   insufficient cargo space and check that the blocked offer stays in Port Report.

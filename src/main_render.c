@@ -30,6 +30,7 @@
 #include "frontier_ui.h"
 #include "pilot_ui.h"
 #include "pod_ui.h"
+#include "flight_loop.h"
 #include "achievement_live.h"
 #endif
 #include "galaxy_render.h"
@@ -184,9 +185,12 @@ void st_main_draw(void) ST_MAIN_BANKED {
      * voyage. Travel, title, load/new career and every other exit end it.
      * This precedes all renderer early returns, including arrival art. */
 #ifdef ST_ACHIEVEMENT_REVIEW
-    if(st_main_page!=PAGE_AVERAGE && st_main_page!=PAGE_MARKET && st_main_page!=PAGE_TRADE)
+    if(st_main_page!=PAGE_AVERAGE && st_main_page!=PAGE_MARKET && st_main_page!=PAGE_TRADE &&
+       st_main_page!=PAGE_SELL_ALL && st_main_page!=PAGE_BANK && st_main_page!=PAGE_BANK_AMOUNT && st_main_page!=PAGE_COVERAGE)
         st_market_from_route=0u;
-    if(!st_market_from_route)
+    /* Debt and fuel shortcuts return to their original chart/review. */
+    if(!st_market_from_route && st_main_page!=PAGE_BANK && st_main_page!=PAGE_BANK_AMOUNT &&
+       st_main_page!=PAGE_COVERAGE && st_main_page!=PAGE_SERVICE && st_main_page!=PAGE_SERVICE_TIP)
 #endif
     if(st_main_page!=PAGE_MAP && st_main_page!=PAGE_WARP && st_main_page!=PAGE_AVERAGE)
         st_main_quest_map_return=0u;
@@ -341,6 +345,9 @@ void st_main_draw(void) ST_MAIN_BANKED {
     }
     st_ui_colors_clear(direct_market && !st_main_market_profit);
 #ifdef ST_ACHIEVEMENT_REVIEW
+    if(!st_main_arrival_frames && (st_main_page==PAGE_QUICK || st_main_page==PAGE_SWAP || st_main_page==PAGE_SELL_ALL)){
+        st_loop_draw();return;
+    }
     if(!st_main_arrival_frames && st_main_page==PAGE_POD){
         st_draw_pod();return;
     }

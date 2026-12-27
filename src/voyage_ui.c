@@ -167,6 +167,9 @@ void st_draw_warp_confirm(const STGame *g,uint8_t target,uint8_t jump,uint8_t er
         label(16u,"MELTDOWN THIS WARP!");
         st_ui_color_row(16u,ST_UI_DANGER);
     }else label(16u,"SELECT: AVG PRICES");
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(preview.status==ST_TRAVEL_DEBT_LIMIT)action=ST_CTL_BANK;
+#endif
     st_ui_action_footer(action,ST_CTL_BACK,7u);
     ST_PROFILE_MARK(warp_done);
 }

@@ -171,6 +171,8 @@ class Voyage:
         expected = "MELTDOWN THIS WARP!" if action == "Warp" and meltdown else "Leave Wild behind?" if action == "Leave" else "Voyage blocked" if not action else "Use singularity?" if s["jump"] else "Confirm voyage?"
         assert rows[15] == expected, rows
         assert rows[16] == ("MELTDOWN THIS WARP!" if action == "Leave" and meltdown else "SELECT: AVG PRICES"), rows
+        if "st_loop_key" in self.names and w["status"] == 10:
+            action = "Bank"
         check_action_footer(p, f"A: {action} B: Back" if action else "B: Back")
         check_track(p, 15, 8, 212, 6, s["fuel"], after, s["capacity"])
         assert attrs(p, 8) == bytes([2]) * 15 + bytes([6]) * 5
@@ -273,7 +275,11 @@ def run(args, kind, government):
                 assert (planes(p), pixels(p)) == expected
                 b.check(error=11)
             if target["status"]:
-                b.tap("a"); b.check(); b.capture("blocked-again")
+                b.tap("a")
+                if "st_loop_key" in b.names and target["status"] == 10:
+                    assert b.value("page") == 16
+                    b.unchanged(); b.tap("b")
+                b.check(); b.capture("blocked-again")
             b.unchanged()
             b.record["passive_sram_sha256"] = digest(cartridge(p))
             if not target["status"] and not kind.startswith("reactor"):

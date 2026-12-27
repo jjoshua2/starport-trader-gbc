@@ -197,7 +197,7 @@ CAREER_REPLAY_PLANNER = build/career-replay-planner
 PYTHON ?= python3
 .PHONY: all test test-emulator-parallel profile-startup test-quest-hash-parity test-rng-register-latency test-start-grid-latency test-quest-distance-latency test-rng-latency test-career-replay test-preview-career clean reference-check
 all: $(ROM)
-$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/original_market.c src/original_market.h src/galaxy.c src/galaxy_start.c src/galaxy.h src/galaxy_grid.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/quest_targets.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
+$(ROM): src/save_crc_table.c src/quest_seed.c src/quest_scan.c src/main_entry.c src/main_game.h src/main.c src/market_actions.c src/market_actions.h src/original_market.c src/original_market.h src/galaxy.c src/galaxy_start.c src/galaxy.h src/galaxy_grid.h src/game.c src/game.h src/bank_rules.c src/bank_rules.h src/ship_catalog.c src/ship_catalog.h src/shipyard.c src/map_projection.c src/quest_targets.c src/map_projection.h src/galaxy_render.c src/galaxy_render.h src/local_chart_font_data.c src/local_chart_font_data.h src/local_chart.c src/local_chart.h src/local_chart_pack.h src/local_chart_raster.c src/local_chart_raster.h src/local_chart_prepare.c src/local_chart_prepare.h src/local_chart_cache.c src/local_chart_cache.h src/local_chart_markers.c src/local_chart_markers.h src/local_chart_font.h src/ui_font_tiles.h src/save_codec.c src/save_codec.h src/sram_gb.c src/sram_gb.h src/sram_metadata.c src/encounter_game.c src/encounter_game.h src/encounter_rules.c src/encounter_rules.h src/opponent.c src/opponent.h src/encounter_session.c src/encounter_session.h
 	mkdir -p build
 	$(PYTHON) scripts/build_gbc.py --jobs $(GBC_JOBS) -- "$(LCC)" $(GBC_CPPFLAGS) -Wl-m -Wl-j -Wm-yC -Wm-ynSTARPORTTRADER -Wm-yt0x1B -Wm-yo$(ROM_BANKS) -Wm-ya4 -o $(ROM) $(filter %.c,$^)
 # Reusing one output across ordinary and historical test targets must not
@@ -225,6 +225,7 @@ build/brief_%.c: scripts/build_briefings.py
 build/frontier_tiles.h: scripts/frontier_tiles.py scripts/frontier_gallery.py
 	@mkdir -p build
 	$(PYTHON) $<
+$(ROM): src/flight_loop.c src/flight_loop.h src/loop_panel.c src/loop_rules.c src/loop_rules.h
 $(ROM): src/pilot_ui.c src/pilot_ui.h src/pod_ui.c src/pod_ui.h src/pod_tiles.h src/pod_rescue.c src/pod_rescue_tiles.h
 $(ROM): src/frontier.c src/frontier.h src/frontier_state.h src/frontier_ui.c src/frontier_draw.c src/frontier_ui.h src/frontier_art.c src/frontier_gallery.c build/frontier_tiles.h
 $(ROM): src/achievement_brief.c build/brief_classic.c build/brief_challenge.c
@@ -325,6 +326,7 @@ TEST_BINARIES := \
 	build/test_map_projection \
 	build/test_departure_guidance \
 	build/test_frontier \
+	build/test_flight_loop \
 	build/test_departure_guidance-integrated \
 	build/test_local_raster \
 	build/test_live_encounter \
@@ -606,11 +608,13 @@ build/test_playthrough: $(PROFILE_OBJECTS) $(TEST_OBJDIR)/tests/test_playthrough
 	$(CC) $(CFLAGS) $(filter %.o,$^) -o $@
 build/achievement-quest-planner build/test_departure_guidance-integrated build/test_achievement_sram build/achievement-core-review.gbc: src/frontier.c src/frontier.h src/frontier_state.h
 ACHIEVEMENT_LAB_FILES = src/achievement_state.c src/achievement_state.h src/achievement_save.c src/achievement_save.h src/achievement_rank.c src/achievement_rank.h tests/achievement_lab.h src/achievement_catalog.h src/achievement_catalog.def
-build/achievement-quest-planner: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/departure_guidance.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h tests/quest_navigator_fixture.h tests/equipment_manage_fixture.h tests/service_availability_fixture.h tests/campaign_availability_fixture.h tests/encounter_guidance_fixture.h tests/voyage_risk_fixture.h tests/ship_disclosure_fixture.h tests/mercenary_preview_fixture.h tests/bounty_feedback_fixture.h tests/tracked_names_fixture.h tests/commerce_objectives_fixture.h tests/career_interface_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
+build/achievement-quest-planner: tests/flight_loop_fixture.h src/loop_rules.h $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/departure_guidance.c src/achievement_controller.c src/achievement_legacy.c tests/emulator_quest_planner.c tests/quest_log_fixture.h tests/quest_navigator_fixture.h tests/equipment_manage_fixture.h tests/service_availability_fixture.h tests/campaign_availability_fixture.h tests/encounter_guidance_fixture.h tests/voyage_risk_fixture.h tests/ship_disclosure_fixture.h tests/mercenary_preview_fixture.h tests/bounty_feedback_fixture.h tests/tracked_names_fixture.h tests/commerce_objectives_fixture.h tests/career_interface_fixture.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -fpack-struct=1 -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 
-build/test_frontier: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c src/frontier.c src/frontier.h src/frontier_state.h tests/test_frontier.c $(TEST_HEADERS) $(HOST_HEADERS)
+build/test_flight_loop: src/loop_rules.c src/loop_rules.h tests/test_flight_loop.c
+build/test_frontier: tests/test_frontier.c
+build/test_frontier build/test_flight_loop: $(PROFILE_SOURCES) $(ACHIEVEMENT_LAB_FILES) src/map_projection.c src/quest_targets.c src/achievement_controller.c src/achievement_legacy.c src/frontier.c src/frontier.h src/frontier_state.h $(TEST_HEADERS) $(HOST_HEADERS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -DST_ACHIEVEMENT_SAVE_LAB -DST_ACHIEVEMENT_REVIEW $(filter %.c,$^) -o $@
 

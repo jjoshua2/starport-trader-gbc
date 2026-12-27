@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include "pilot_ui.h"
 #include "pod_ui.h"
+#include "flight_loop.h"
 #include "sram_gb.h"
 #include "frontier_ui.h"
 #include "port_ui.h"
@@ -62,6 +63,7 @@ uint8_t st_arrival_page(void) ST_MAIN_BANKED {
     uint8_t event;
     if(st_main_game.encounter.active)return PAGE_ENCOUNTER;
     if(st_main_game.encounter.arrival_pending || st_main_game.game_over)return PAGE_HUB;
+    st_loop_land();
     if(st_main_enc_feedback==ST_ENC_OUTCOME_RESCUED ||
        st_main_game.cargo_quests.notice==ST_CARGO_NOTICE_MELTDOWN)
         return st_pod_landing(1u);
@@ -73,6 +75,14 @@ uint8_t st_arrival_page(void) ST_MAIN_BANKED {
     case ST_EVENT_MONSTER_OFFER: case ST_EVENT_DRAGONFLY_OFFER:
     case ST_EVENT_SCARAB_OFFER: case ST_EVENT_EXPERIMENT_OFFER:
     case ST_EVENT_TRIBBLE_BUY:
+    case ST_EVENT_MEDICINE_DELIVERY: case ST_EVENT_ARTIFACT_DELIVERY:
+    case ST_EVENT_JAREK_DELIVERY: case ST_EVENT_INVASION_RESCUED:
+    case ST_EVENT_WILD_DELIVERY: case ST_EVENT_REACTOR_DELIVER:
+    case ST_EVENT_MONSTER_REWARD: case ST_EVENT_DRAGONFLY_CLUE:
+    case ST_EVENT_DRAGONFLY_REWARD: case ST_EVENT_SCARAB_DESTROYED:
+    case ST_EVENT_EXPERIMENT_STOP: case ST_EVENT_TRIBBLE_SELL:
+    case ST_EVENT_COMPACTOR: case ST_EVENT_MORGAN_LASER:
+    case ST_EVENT_LIGHTNING_SHIELD: case ST_EVENT_HULL_UPGRADE:
         if(st_campaign_accept_status(&st_main_game,event)==ST_TRADE_OK){
             st_offer_return=PAGE_HUB;
             st_main_campaign_feedback=255u;
@@ -99,8 +109,7 @@ uint8_t st_price_shortcut(uint8_t key) ST_MAIN_BANKED {
         if(key==J_SELECT && !st_main_tab_sell){
             if(!st_market_from_route){
                 st_main_jump_mode=0u;
-                if(!st_ach_review_route(&st_main_game,0u,st_main_target))
-                    st_main_target=st_ach_review_target(&st_main_game,0u,st_main_game.current,1u);
+                st_loop_route();
                 if(st_main_target==st_main_game.current){
                     gotoxy(0u,15u);printf("No worlds in range  ");
                     st_audio_play(ST_AUDIO_DENIED);

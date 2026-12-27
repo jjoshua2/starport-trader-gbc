@@ -236,7 +236,7 @@ def market(args):
         calls = len(t.calls)
         for i in range(1, 10):
             ready = i < 8
-            reason = "" if ready else "None aboard" if i == 8 else "No local quote"
+            reason = ("START: Sell all" if "st_loop_key" in t.names else "") if ready else "None aboard" if i == 8 else "No local quote"
             t.measure("down", "cursor_" + str(i), lambda i=i, reason=reason:
                 t.value("good") == i and t.rows()[14] == GOODS[i] and t.rows()[16] == reason)
             assert_caps(t, ready)

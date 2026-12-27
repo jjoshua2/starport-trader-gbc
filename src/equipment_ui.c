@@ -5,6 +5,9 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "equipment_ui.h"
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "flight_loop.h"
+#endif
 #include "yard_preview.h"
 #include "ui_controls.h"
 #include "ui_colors.h"
@@ -206,7 +209,12 @@ void st_draw_equipment_buy(const STGame *g,uint8_t cat,uint8_t cursor,uint8_t co
     if(status==ST_TRADE_NO_FUNDS && g->credits>=cost)status_line(status,"FEES RESERVED");
     else status_line(status,cat==ST_EQUIP_GADGET && item!=ST_GADGET_EXTRA_BAYS && st_game_has_gadget(g,item)?"ALREADY INSTALLED":0);
     st_yard_gear_panel(g,cat,item,ST_SLOTS,status);
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!confirm)label(16u,0u,status==ST_TRADE_NO_SLOT && st_swap_next(ST_SLOTS-1u,1u)<ST_SLOTS?
+        "START: Trade in":"L/R Type  U/D Item");
+#else
     if(!partial && !confirm)label(16u,0u,"L/R Type  U/D Item");
+#endif
     st_ui_equipment_panel(cat,item,(uint8_t)!partial);
     st_ui_action_footer(status==ST_TRADE_OK?(confirm?ST_CTL_CONFIRM:ST_CTL_SELECT):
         !confirm && st_equipment_manage_slot(g,cat,status)<ST_SLOTS?ST_CTL_MANAGE:ST_CTL_NONE,

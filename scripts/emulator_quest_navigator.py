@@ -324,6 +324,9 @@ def lifecycle(test):
     goal = test.goal()["world"]
     test.tap("a"); test.tap("a", 1200)
     for _ in range(80):
+        if "Deliver the medicine" in screen_lines(test.p):
+            assert screen_lines(test.p)[17] == "A: Accept B: Back"
+            test.tap("b")
         stage, kind = wait_encounter_or_hub(test.p)
         assert stage != "ending", "Fixture voyage ended the career"
         test.flag(0)
@@ -471,10 +474,13 @@ def wormhole(test, network):
     rows = screen_lines(test.p)
     assert rows[3] == "Target: " + goal["name"]
     assert rows[13] == ("DEBT LIMIT: NO WARP" if network else "CANT PAY TRIP COSTS")
-    assert rows[15] == "Voyage blocked" and rows[17] == "B: Back"
+    assert rows[15] == "Voyage blocked" and rows[17] == ("A: Bank B: Back" if network else "B: Back"), rows
     assert rows[11] == f"Need cash: {goal['required_cash']}"
     test.capture("blocked-voyage")
     unchanged = test.display(); test.tap("a")
+    if network:
+        assert screen_lines(test.p)[0].endswith(" Bank"), screen_lines(test.p)
+        test.tap("b")
     assert test.display() == unchanged
     test.tap("select"); assert test.value("page") == AVERAGE
     test.tap("b"); assert screen_lines(test.p) == rows

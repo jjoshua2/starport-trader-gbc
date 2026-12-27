@@ -67,6 +67,9 @@ void st_main_quest_key(uint8_t key) ST_MAIN_BANKED {
         st_main_game.career_extension[ST_QUEST_PIN_BYTE]=
             st_main_game.career_extension[ST_QUEST_PIN_BYTE]==st_main_quest_id?ST_QUEST_PIN_NONE:st_main_quest_id;
         st_main_tracked_world=st_map_pinned_world(&st_main_game);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        st_main_target=st_main_game.current;
+#endif
         st_audio_play(st_main_tracked_world==ST_SYSTEMS?ST_AUDIO_UNTRACK:ST_AUDIO_TRACK);
 #if defined(ST_LOCAL_CACHE_ENABLED) && defined(ST_LOCAL_PRECACHE_PREVIEW)
         st_local_precache_validate(&st_main_game,st_main_tracked_world);

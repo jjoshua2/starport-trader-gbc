@@ -124,6 +124,9 @@ class Controls:
             expected[0] = 225
             expected[2:7] = bytes(thin + ord(c) - 32 for c in "Route")
             expected[8:13] = bytes(thin + ord(c) - 32 for c in "Up/Dn")
+        elif "st_loop_key" in self.names:
+            expected[0] = 225
+            expected[2:8] = bytes(thin + ord(c) - 32 for c in "Refuel")
         expected[14] = 226
         expected[16:20] = bytes(thin + ord(c) - 32 for c in "Back")
         assert bytes(p.memory[0, 0x9a20:0x9a34]) == expected
@@ -154,6 +157,8 @@ class Controls:
         if local:
             assert rows[0].startswith("NAV / LOCAL"), rows
             expected = ("U/D Pick A:Go B:Port" if valid else "B: PORT") if self.baseline else (LOCAL_ROUTE_FOOTER if valid else "B: Back")
+            if not valid and "st_loop_key" in self.names:
+                expected = "A: Refuel B: Back"
             assert rows[17] == expected, rows
             if not self.baseline:
                 self.local_caps(valid)
@@ -171,7 +176,7 @@ class Controls:
                 assert self.value("jump_mode") and rows[15] == "Free single-use jump", rows
             else:
                 assert rows[2] == "GALAXY MAP SEL: View", rows
-            expected = "B: Back"
+            expected = "A: Service B: Back" if "st_loop_key" in self.names else "B: Back"
             if valid:
                 verb = ("Jump" if self.value("jump_mode") else "Warp") if self.baseline else "Route"
                 expected = f"A: {verb}" + (" Quest" if known and mode != "explore" else "") + " B: Back"
@@ -331,7 +336,7 @@ def quest(test, network=False):
     assert test.value("quest_map_return") == 1
     if not network:
         test.cursor("local", "quest-local")
-    test.review("local", "quest-review", "B: Back" if network else "A: Warp B: Back", average=True)
+    test.review("local", "quest-review", "A: Bank B: Back" if network else "A: Warp B: Back", average=True)
     test.tap("b"); assert test.value("page") == LOG
     assert not test.p.memory[0xff40] & 2, "Local sprites escaped onto the Quest Log"
     assert test.display()[:2] == before[:2], "Back did not restore the selected Quest Log card"
@@ -364,12 +369,16 @@ def no_route(test):
             test.measure("right", "empty_galaxy_entry_frames", 18)
             test.map("galaxy"); test.capture("empty-galaxy")
         before, start = test.display(), len(test.calls)
-        for key in ("up", "down", "left", "right", "a"):
+        shortcut = "st_loop_key" in test.names
+        for key in ("up", "down", "left", "right") + (() if shortcut else ("a",)):
             test.tap(key)
             assert test.display() == before and not test.foreground_since(start), (key, "Disabled navigation redrew")
             assert test.value("page") == MAP
+        if shortcut:
+            test.tap("a"); assert test.value("page") == 44 and test.value("service_choice") == 0
+            test.unchanged(); test.tap("b"); test.map("local" if local else "galaxy")
         test.tap("b"); assert test.value("page") == HUB
-    test.record["checks"].append("No route shows only B Back; every disabled action preserves the complete frame, game and SRAM")
+    test.record["checks"].append("No route preserves disabled navigation and supports cancel from the fuel quote")
 
 
 def singularity(test):

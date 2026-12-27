@@ -106,8 +106,10 @@ class Browse:
             assert read_console_span(self.p, index + 5, 12, 8).strip() == value, (world["name"], good, rows)
         bays = self.oracle["free_bays"]
         capacity = f"Free:{bays:<3}SEL:Buy here" if "st_price_shortcut" in self.names else f"Free bays: {bays}"
-        assert rows[15] == "* Buy below average" and rows[16] == capacity, rows
-        assert rows[17] == "A: Compare B: Back", rows
+        loop = "st_loop_key" in self.names
+        assert rows[15] == ("* Below avg L/R: +/-" if loop else "* Buy below average"), rows
+        assert rows[16] == capacity, rows
+        assert rows[17] == ("A: Route B: Back" if loop else "A: Compare B: Back"), rows
         self.unchanged()
 
     def move(self, key):
@@ -214,8 +216,12 @@ def route(args, names, reference):
             for key in ("down", "down", "up", "up"):
                 b.move(key)
             b.old_roundtrip()
-            for key in ("a", "left", "right"):
-                # A/L/R toggle once even when held; each destination rebuild
+            loop = "st_loop_key" in names
+            if loop:
+                b.p.button_press("a"); b.p.tick(100); b.p.button_release("a"); b.p.tick(SETTLE)
+                b.warp(); b.tap("select"); b.price()
+            for key in (("left", "right") if loop else ("a", "left", "right")):
+                # Each mode key toggles once even when held. Destination rebuilds
                 # must retain the selected comparison and use its own cache.
                 toggles, last_mode = [], b.value("average_difference")
                 b.p.button_press(key)
@@ -229,7 +235,7 @@ def route(args, names, reference):
                 b.mode = 1; b.price()
                 b.move("down"); b.old_roundtrip()
                 b.save_capture("difference-" + key)
-                b.tap("a"); b.mode = 0; b.price()
+                b.tap("left" if loop else "a"); b.mode = 0; b.price()
             held = {}
             for key in ("up", "down"):
                 seen = [b.value("target")]
@@ -393,6 +399,9 @@ def main():
         if "st_price_shortcut" in names:
             summary["cases"]["market"] = market_shortcuts(args, names)
             print("PASS: Buy and Prices both ways with an actual local purchase and autosave", flush=True)
+        if "st_loop_land" in names:
+            from emulator_trading_loop import run as check_trading_loop
+            check_trading_loop(args.rom, args.planner)
         for fixture in ("fuel", "wormhole", "wild", "singularity"):
             summary["cases"][fixture] = eligibility(args, names, fixture)
             print(f"PASS: Average Prices {fixture} eligibility/warning and unchanged game/SRAM", flush=True)

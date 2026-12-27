@@ -12,6 +12,9 @@
 #include "map_projection.h"
 #include <stdio.h>
 #include <string.h>
+#ifdef ST_ACHIEVEMENT_REVIEW
+#include "flight_loop_fixture.h"
+#endif
 
 /* Find a real, quiet one-hop route to a generated medicine offer. The
  * emulator flies it, including the normal encounter, landing and save code. */
@@ -72,6 +75,9 @@ static int st_test_pod_route(STGame *g,const char *kind){
 static int st_test_campaign_availability_setup(STGame *g,const char *kind){
     uint8_t event,world,i,blocked;
     uint32_t seed,price;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!strncmp(kind,"loop-",5u))return st_test_loop_route(g,kind);
+#endif
     if(!strncmp(kind,"pod-",4u))return st_test_pod_route(g,kind);
     if(!strcmp(kind,"flight") || !strcmp(kind,"flight-full"))
         return st_test_offer_route(g,!strcmp(kind,"flight-full"));
@@ -224,6 +230,17 @@ static int st_test_campaign_availability_command(int argc,char **argv){
 #endif
     if(argc!=2 || strncmp(argv[1],"--campaign-available-",21u))return -1;
     kind=argv[1]+21u;
+#ifdef ST_ACHIEVEMENT_REVIEW
+    if(!strcmp(kind,"loop-info")){
+        if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
+        printf("%u %lu %u %u %u %u %u %u %u %d %u %u\n", (unsigned)g.current,
+            (unsigned long)g.credits,(unsigned)g.cargo[0],(unsigned)g.cargo[2],
+            (unsigned)g.preferences,(unsigned)g.combat_options,(unsigned)g.career_extension[ST_LOOP_OPTIONS],
+            (unsigned)g.career_extension[ST_QUEST_PIN_BYTE],(unsigned)g.campaign.medicine,(int)g.weapon[0],
+            (unsigned)g.fuel,(unsigned)g.days);
+        return 0;
+    }
+#endif
     if(!strcmp(kind,"game") || !strcmp(kind,"settled")){
         if(fread(ram,1,sizeof(ram),stdin)!=sizeof(ram) || !st_save_load_slots(&g,ram))return 1;
         if(!strcmp(kind,"settled")){
@@ -260,7 +277,22 @@ static int st_test_campaign_availability_command(int argc,char **argv){
                 (int)g.police_score,(unsigned)g.campaign.moon_bought);
             return 0;
         }
-        if(!strcmp(kind,"accept"))status=st_campaign_accept(&g);
+        if(!strcmp(kind,"accept")){
+#ifdef ST_ACHIEVEMENT_REVIEW
+            uint8_t event=st_campaign_event(&g);
+#endif
+            status=st_campaign_accept(&g);
+#ifdef ST_ACHIEVEMENT_REVIEW
+            /* Independent expectations for the disclosed goals in these fixtures. */
+            if(status==ST_TRADE_OK)switch(event){
+            case ST_EVENT_JAREK_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_JAREK;break;
+            case ST_EVENT_MEDICINE_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_MEDICINE;break;
+            case ST_EVENT_WILD_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_WILD;break;
+            case ST_EVENT_MOON_SALE:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_MOON;break;
+            case ST_EVENT_REACTOR_PICKUP:g.career_extension[ST_QUEST_PIN_BYTE]=ST_QUEST_PIN_REACTOR;break;
+            }
+#endif
+        }
         else if(!strcmp(kind,"sell-water"))status=st_game_sell(&g,ST_GOOD_WATER,1u);
         else status=st_game_sell_equipment(&g,!strcmp(kind,"sell-shield")?ST_EQUIP_SHIELD:
             !strcmp(kind,"sell-gadget")?ST_EQUIP_GADGET:ST_EQUIP_WEAPON,0u);

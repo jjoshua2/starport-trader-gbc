@@ -275,6 +275,9 @@ void st_move_local_target(const STGame *g,uint8_t selected) ST_GAME_BANKED {
         st_departure_map_guidance(g,&guidance);
         FOOT_TEXT(0u,FOOTER_ROW,guidance.reason);
         FOOT_TEXT(0u,16u,guidance.hint);
+#ifdef ST_ACHIEVEMENT_REVIEW
+        if(g->fuel<st_game_fuel_tanks(g)){FOOT_CAP(0u,LOCAL_A_TILE);FOOT_TEXT(2u,17u,"Refuel");}
+#endif
     }
     FOOT_CAP(14u,LOCAL_B_TILE);
     FOOT_TEXT(16u,17u,"Back");
